@@ -680,6 +680,8 @@
       three + "build/three.module.js", three + "examples/jsm/loaders/GLTFLoader.js",
       three + "examples/jsm/utils/SkeletonUtils.js", three + "examples/jsm/utils/BufferGeometryUtils.js",
       "assets/models/dustbound/lowveld.glb", "assets/models/dustbound/runner.glb", "assets/models/runner.glb",
+      // then the animals, so encounters are ready too
+      ...["lion", "hyena", "elephant", "buffalo", "zebra", "warthog"].map((k) => `assets/models/dustbound/${k}.glb`),
     ];
     const go = () => files.reduce((p, u) => p.then(() => fetch(u, { priority: "low" }).then((r) => r.blob()).catch(() => {})), Promise.resolve());
     const later = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go) : go()), 3000);

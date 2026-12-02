@@ -179,6 +179,11 @@ export function createDirector(ctx) {
 
   return {
     get busy() { return !!active; },
+    // Build one of every animal now (off-screen) so the first encounter never stutters.
+    warm() {
+      const made = Object.keys(CREATE).map((k) => { const a = get(k); a.root.position.set(0, -50, 0); a.animate?.(0.016, 1); return a; });
+      return () => made.forEach(release);
+    },
     start(kind = next()) { if (!kind) return null; active = TYPES[kind](); return kind; },
     update(dt, v) {
       if (!active) return;

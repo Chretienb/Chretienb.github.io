@@ -106,6 +106,10 @@ export function createLevel(scene) {
       return coins;
     },
     resetSafe() { safe = new Set(LANES); },
+    warm() {
+      const made = Object.keys(MAKE).map((k) => { const o = MAKE[k](); o.position.set(0, -50, 0); scene.add(o); return [k, o]; });
+      return () => made.forEach(([k, o]) => { scene.remove(o); pools[k].push(o); });
+    },
     clear() { items.forEach((it) => { scene.remove(it.o); pools[it.kind].push(it.o); }); items.length = 0; gapLeft = 30; safe = new Set(LANES); },
   };
 }

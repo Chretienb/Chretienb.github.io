@@ -7,7 +7,7 @@ import { createLevel } from "./level.js";
 import { createDirector } from "./encounters.js";
 import { createRunner } from "./runner.js";
 import { createDust } from "./dust.js";
-import { initAudio, play, setMuted, isMuted } from "./audio.js";
+import { initAudio, play, setMuted, isMuted, startMusic, stopMusic } from "./audio.js";
 import { createWorld } from "./world.js";
 import { manager, preload, ready } from "./models.js";
 
@@ -55,11 +55,27 @@ const world = createWorld(scene, "lowveld", () => sections.forEach((s) => (s.gro
 // Play unlocks only when both your road and your runner are ready, so nobody ever sees a stand-in
 let loadPct = 0;
 const playBar = document.getElementById("playBar"), playLbl = document.getElementById("playLbl");
+// Play unlocks once the road, the runner and all six animals are loaded, and everything has been
+// drawn once off-screen (so the graphics card is ready and the launch is smooth).
+const ANIMAL_KEYS = ["lion", "hyena", "elephant", "buffalo", "zebra", "warthog"];
+let warmed = false, warming = false;
+function warmUp() {
+  warming = true;
+  const undoA = director.warm(), undoL = level.warm();   // animals put on their realistic models a moment later
+  setTimeout(() => {
+    renderer.compile(scene, camera);                   // prepare every material now, not mid-run
+    renderer.render(scene, camera);
+    undoA(); undoL(); warmed = true;
+  }, 120);
+}
 setInterval(() => {
-  const ok = world.ready && runner.ready;
+  const loaded = world.ready && runner.ready && ANIMAL_KEYS.every(ready);
+  if (loaded && !warmed && !warming) warmUp();
+  const ok = loaded && warmed;
   playBtn.disabled = !ok;
-  playLbl.textContent = ok ? "Play" : `Loading ${loadPct}%`;
-  playBar.style.width = loadPct + "%";
+  const n = ANIMAL_KEYS.filter(ready).length, base = world.ready && runner.ready;
+  playLbl.textContent = ok ? "Play" : loaded ? "Getting ready…" : base ? `Waking the animals ${n}/6` : `Loading ${loadPct}%`;
+  playBar.style.width = (ok ? 100 : base ? 40 + n * 9 : Math.min(loadPct, 40)) + "%";
 }, 200);
 // Runner choice (your two Dustbound runners); the animated stand-in shows until the model loads.
 const pickRunner = () => { try { return localStorage.getItem("lowveld-runner") || "runner"; } catch { return "runner"; } };
@@ -123,16 +139,16 @@ function reset(running) {
 // From the start screen: the camera swoops behind the runner, then 3 · 2 · 1 · GO!
 function start() { if (S.mode !== "show" && !S.dead) return; reset(false); S.mode = "cine"; S.cineT = 0; S.countShown = -1; document.body.classList.remove("menu"); }
 // After a crash: straight back into it
-function quickRestart() { reset(true); S.mode = "play"; document.body.classList.remove("menu"); }
-function toMenu() { reset(false); S.mode = "show"; $("start").classList.remove("hidden"); $("bestTop").textContent = getBest(); document.body.classList.add("menu"); }
+function quickRestart() { reset(true); S.mode = "play"; document.body.classList.remove("menu"); startMusic(); }
+function toMenu() { stopMusic(0.4); reset(false); S.mode = "show"; $("start").classList.remove("hidden"); $("bestTop").textContent = getBest(); document.body.classList.add("menu"); }
 function die() {
   if (S.dead) return;
-  S.dead = true; S.running = false; S.deadT = 0; S.shake = 0.45; play("thud");
+  S.dead = true; S.running = false; S.deadT = 0; S.shake = 0.45; play("thud"); stopMusic(1.5);
   const sc = score(), best = Math.max(getBest(), sc); setBest(best);
   $("final").textContent = sc; $("finalCoins").textContent = S.coins; $("best").textContent = best;
   setTimeout(() => S.dead && $("over").classList.remove("hidden"), 600);
 }
-function togglePause() { if (!S.running) return; S.paused = !S.paused; $("paused").classList.toggle("hidden", !S.paused); }
+function togglePause() { if (!S.running) return; S.paused = !S.paused; $("paused").classList.toggle("hidden", !S.paused); if (S.paused) stopMusic(0.3); else startMusic(); }
 
 // ---------- controls: keyboard + swipe ----------
 const move = (d) => { if (S.running && !S.paused) S.lane = Math.max(-1, Math.min(1, S.lane + d)); };
@@ -148,9 +164,9 @@ addEventListener("keydown", (e) => {
   if (S.mode === "show" && ["ArrowLeft", "ArrowRight"].includes(k)) { stepRunner(k === "ArrowLeft" ? -1 : 1); e.preventDefault(); return; }
   if (["ArrowLeft", "a", "A"].includes(k)) move(-1);
   else if (["ArrowRight", "d", "D"].includes(k)) move(1);
-  else if (["ArrowUp", "w", "W", " "].includes(k)) { if (S.running) jump(); else if (S.dead) quickRestart(); else if (S.mode === "show" && world.ready) start(); }
+  else if (["ArrowUp", "w", "W", " "].includes(k)) { if (S.running) jump(); else if (S.dead) quickRestart(); else if (S.mode === "show" && !playBtn.disabled) start(); }
   else if (["ArrowDown", "s", "S"].includes(k)) slide();
-  else if (k === "Enter" || k === "r" || k === "R") { if (S.dead) quickRestart(); else if (S.mode === "show" && world.ready) start(); }
+  else if (k === "Enter" || k === "r" || k === "R") { if (S.dead) quickRestart(); else if (S.mode === "show" && !playBtn.disabled) start(); }
   else if (k === "p" || k === "P" || k === "Escape") togglePause();
   else if (k === "m" || k === "M") toggleMute();
   if (k.startsWith("Arrow") || k === " ") e.preventDefault();
@@ -165,7 +181,7 @@ canvas.addEventListener("touchend", (e) => {
   if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); else if (dy < 0) jump(); else slide();
 }, { passive: true });
 function toggleMute() { setMuted(!isMuted()); $("muteBtn").classList.toggle("muted", isMuted()); $("muteBtn").setAttribute("aria-label", isMuted() ? "Turn sound on" : "Mute sound"); }
-$("playBtn").onclick = () => { if (world.ready && runner.ready) start(); };
+$("playBtn").onclick = () => { if (!playBtn.disabled) start(); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { if (b.dataset.key !== pickRunner()) { setRunner(b.dataset.key); play("jump"); } }));
 { // swipe left/right on the start screen to switch runner
   let sx = 0; const el = $("start");
@@ -195,7 +211,7 @@ function frame(now) {
       $("count").innerHTML = `<span class="${n === 3 ? "go-word" : ""}">${labels[n]}</span>`;
       play(n === 3 ? "go" : "tick");
       $("tip").classList.add("show");
-      if (n === 3) { S.running = true; S.mode = "play"; setTimeout(() => $("tip").classList.remove("show"), 1600); }
+      if (n === 3) { S.running = true; S.mode = "play"; startMusic(); setTimeout(() => $("tip").classList.remove("show"), 1600); }
     }
   }
 
