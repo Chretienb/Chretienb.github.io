@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#6f86a8">
+<title>Lowveld Run · a game by Chretien</title>
+<meta name="description" content="Lowveld Run: a 3D endless runner across the South African savanna, built by Chretien Banza. Outrun lions, dodge elephants, grab the coins.">
+<link rel="icon" href="../assets/favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --sun: #ECE68B; --text: #FFF8EC; --muted: #D9C8B0; --ink: #1B1410; --red: #FF4B3A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #6f86a8; color: var(--text); font-family: Outfit, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+               overflow: hidden; -webkit-font-smoothing: antialiased; touch-action: none; user-select: none; -webkit-user-select: none; }
+  a { color: inherit; text-decoration: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .hud { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 10px; padding: max(14px, env(safe-area-inset-top)) 16px 0; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+  .hud > * { pointer-events: auto; }
+  .back { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 16px; color: var(--text); }
+  .back svg { width: 20px; height: 20px; }
+  .score { margin-left: auto; text-align: right; line-height: 1.05; }
+  .score b { display: block; font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .score span { font-size: 14px; font-weight: 700; color: var(--sun); }
+  .pill { height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: rgba(27,20,16,.45); color: var(--text); font: 600 13px Outfit, sans-serif; cursor: pointer; backdrop-filter: blur(6px); }
+
+  .cue { position: fixed; left: 50%; top: max(78px, calc(env(safe-area-inset-top) + 64px)); transform: translate(-50%, -12px); opacity: 0; transition: opacity .2s, transform .2s;
+         background: var(--red); color: #fff; font-weight: 800; font-size: 18px; letter-spacing: .01em; padding: 10px 20px; border-radius: 999px; box-shadow: 0 10px 30px rgba(120,20,10,.45); white-space: nowrap; pointer-events: none; }
+  .cue.show { opacity: 1; transform: translate(-50%, 0); animation: throb .5s ease-in-out infinite alternate; }
+  @keyframes throb { to { transform: translate(-50%, 0) scale(1.05); } }
+
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(30,18,10,.35); backdrop-filter: blur(5px); }
+  .overlay.hidden { display: none; }
+  .card { width: min(440px, 100%); text-align: center; background: rgba(27,20,16,.9); border-radius: 30px; padding: 32px 26px 28px; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  .card h1 { font-size: 50px; line-height: 1; letter-spacing: -.04em; margin: 0 0 10px; }
+  .card h2 { font-size: 34px; letter-spacing: -.03em; margin: 0 0 6px; }
+  .card p { margin: 0 0 16px; color: var(--muted); font-size: 16.5px; }
+  .card .big { font-size: 56px; font-weight: 800; color: var(--text); letter-spacing: -.03em; display: block; }
+  .keys { font-size: 14px; color: var(--muted); background: rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; margin: 0 0 20px; line-height: 1.7; text-align: left; }
+  .keys b { color: var(--text); font-weight: 600; }
+  .btn { height: 54px; padding: 0 34px; border-radius: 999px; border: 0; background: #E46A2E; color: #fff; font: 700 17px Outfit, sans-serif; cursor: pointer; }
+  .btn:active { transform: scale(.96); }
+  .btn:disabled { opacity: .6; cursor: wait; }
+  .pick { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 18px; }
+  .pick span { font-size: 14px; color: var(--muted); margin-right: 4px; }
+  .pick button { height: 40px; padding: 0 20px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.25); background: transparent; color: var(--text); font: 600 15px Outfit, sans-serif; cursor: pointer; }
+  .pick button.on { background: var(--text); color: var(--ink); border-color: var(--text); }
+  .loading { display: block; margin-top: 12px; font-size: 13px; color: var(--sun); }
+  .small { display: block; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .small a { color: var(--text); font-weight: 600; }
+
+  /* ---------- onboarding: the runner in the spotlight ---------- */
+  .onb { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;
+         padding: max(16px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+         background: linear-gradient(to top, rgba(22,12,6,.82) 0%, rgba(22,12,6,.35) 34%, rgba(22,12,6,0) 52%), linear-gradient(to bottom, rgba(22,12,6,.5) 0%, rgba(22,12,6,0) 24%);
+         transition: opacity .5s ease; }
+  .onb.hidden { opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s .45s; }
+  .onb > * { pointer-events: auto; }
+  .onb-top { display: flex; justify-content: space-between; align-items: flex-start; padding-top: 42px; }
+  .title { line-height: .86; letter-spacing: -.045em; animation: rise .9s cubic-bezier(.16,1,.3,1) both; }
+  .title span { display: block; font-size: clamp(40px, 10.5vw, 88px); font-weight: 800; background: linear-gradient(180deg, #FFEBC0, #F2A94A 70%, #E0782F); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px rgba(0,0,0,.35)); }
+  .title b { display: block; font-size: clamp(40px, 10.5vw, 88px); font-weight: 800; color: #fff; filter: drop-shadow(0 4px 18px rgba(0,0,0,.35)); }
+  .best-pill { margin-top: 6px; padding: 8px 14px; border-radius: 999px; background: rgba(20,12,6,.45); backdrop-filter: blur(8px); font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .best-pill b { color: #fff; }
+  .onb-bottom { display: grid; justify-items: center; gap: 16px; animation: rise .9s cubic-bezier(.16,1,.3,1) .12s both; }
+  .picker { display: flex; align-items: center; gap: 18px; }
+  .arrow { width: 50px; height: 50px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(8px); transition: background .2s, transform .2s; }
+  .arrow:hover { background: rgba(255,255,255,.24); } .arrow:active { transform: scale(.92); }
+  .arrow svg { width: 24px; height: 24px; }
+  .who { min-width: 150px; text-align: center; display: grid; gap: 2px; }
+  .who b { font-size: 30px; letter-spacing: -.02em; }
+  .who > span { font-size: 14px; color: var(--muted); }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.3); transition: background .2s, width .2s; }
+  .dots i.on { background: #fff; width: 18px; border-radius: 4px; }
+  .go { width: min(340px, 88vw); height: 64px; border: 0; border-radius: 999px; cursor: pointer; color: #fff; font: 800 22px Outfit, sans-serif; letter-spacing: .02em;
+        background: linear-gradient(180deg, #FF9A48, #E4572E); box-shadow: 0 14px 40px rgba(228,87,46,.5), inset 0 1px 0 rgba(255,255,255,.35); animation: breathe 2.4s ease-in-out infinite; }
+  .go:disabled { opacity: .65; animation: none; cursor: wait; }
+  .go:active { transform: scale(.96); }
+  @keyframes breathe { 50% { box-shadow: 0 18px 56px rgba(228,87,46,.75), inset 0 1px 0 rgba(255,255,255,.35); transform: translateY(-2px); } }
+  .howto { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; justify-content: center; }
+  .howto > div { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 8px; border-radius: 14px; background: rgba(255,255,255,.1); backdrop-filter: blur(8px); font-size: 13px; color: #F5E9D8; }
+  .howto span { width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.16); display: grid; place-items: center; flex: none; }
+  .howto svg { width: 16px; height: 16px; }
+  .howto .danger span { background: var(--red); }
+  @media (max-width: 760px) { .howto { grid-template-columns: 1fr 1fr; } .howto > div { font-size: 12px; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+  .loading { font-size: 13px; color: var(--sun); min-height: 16px; }
+  .link { display: block; margin: 12px auto 0; border: 0; background: none; color: var(--muted); font: 600 14px Outfit, sans-serif; cursor: pointer; }
+  .link:hover { color: #fff; }
+
+  body.menu .score, body.menu #pauseBtn { visibility: hidden; }
+  /* ---------- 3 · 2 · 1 · GO ---------- */
+  .count { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .count span { font-size: clamp(110px, 30vw, 240px); font-weight: 800; color: #fff; letter-spacing: -.05em; text-shadow: 0 10px 40px rgba(0,0,0,.45); animation: pop .6s cubic-bezier(.2,1.4,.4,1) both; }
+  .count span.go-word { background: linear-gradient(180deg, #FFEBC0, #FF9A48); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 10px 30px rgba(0,0,0,.4)); text-shadow: none; }
+  @keyframes pop { from { opacity: 0; transform: scale(1.8); } 60% { opacity: 1; } to { opacity: 0; transform: scale(.85); } }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="Lowveld Run game"></canvas>
+
+<div class="hud">
+  <a class="back" href="../index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Home</a>
+  <div class="score"><b id="score">0</b><span><span id="coins">0</span> coins</span></div>
+  <button class="pill" id="muteBtn">Sound on</button>
+  <button class="pill" id="pauseBtn" aria-label="Pause">II</button>
+</div>
+<div class="cue" id="cue" role="status" aria-live="assertive"></div>
+
+<div class="onb" id="start">
+  <div class="onb-top">
+    <div class="title"><span>LOWVELD</span><b>RUN</b></div>
+    <div class="best-pill">Best <b id="bestTop">0</b></div>
+  </div>
+  <div class="onb-bottom">
+    <div class="picker">
+      <button class="arrow" data-step="-1" aria-label="Previous runner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="who"><b id="whoName">Sipho</b><span id="whoTag">Orange jacket</span><i class="dots"><i></i><i></i></i></div>
+      <button class="arrow" data-step="1" aria-label="Next runner"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <button class="go" id="playBtn">Run</button>
+    <div class="howto">
+      <div><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7 3 12l5 5M16 7l5 5-5 5"/></svg></span>Swipe to change lanes</div>
+      <div><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>Swipe up to jump logs</div>
+      <div><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span>Swipe down to slide</div>
+      <div class="danger"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>Red lane? An animal is coming</div>
+    </div>
+    <span class="loading" id="loading">Loading the savanna…</span>
+  </div>
+</div>
+<div class="count" id="count" aria-live="assertive"></div>
+
+<div class="overlay hidden" id="paused">
+  <div class="card"><h2>Paused</h2><p>Catch your breath.</p><button class="btn" id="resumeBtn">Keep running</button></div>
+</div>
+
+<div class="overlay hidden" id="over">
+  <div class="card">
+    <h2>Caught!</h2>
+    <p><span class="big" id="final">0</span>points · <b id="finalCoins">0</b> coins · best <b id="best">0</b></p>
+    <button class="btn" id="againBtn">Run again</button>
+    <button class="link" id="menuBtn">Change runner</button>
+    <span class="small">Press R or Enter to restart · <a href="../index.html">back to the portfolio</a></span>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+// Loads the Dustbound .glb models exactly as delivered (no changes to the files),
+// then sizes each one, stands it on the ground and turns it to face down the trail (-Z).
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { rigHumanoid, rigQuadruped } from "./autorig.js";
+
+const BASE = "../assets/models/dustbound/";
+export const manager = new THREE.LoadingManager();
+const loader = new GLTFLoader(manager);
+const cache = new Map();
+
+// Phones can't hold these textures at full size (4096 px maps need ~1.3 GB of graphics memory in total),
+// so on phones each texture is redrawn at 1024 px as it loads. The files themselves are untouched,
+// and computers still get the full-resolution textures.
+export const MOBILE = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 820;
+const MAX_TEX = MOBILE ? 1024 : 8192;
+const TEX_KEYS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"];
+function fitTextures(root) {
+  const done = new Set();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) for (const k of TEX_KEYS) {
+      const t = m[k]; if (!t || done.has(t) || !t.image) continue;
+      done.add(t);
+      const img = t.image, w = img.width, h = img.height;
+      if (Math.max(w, h) <= MAX_TEX) continue;
+      const f = MAX_TEX / Math.max(w, h), c = document.createElement("canvas");
+      c.width = Math.round(w * f); c.height = Math.round(h * f);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      img.close?.();                                   // free the full-size copy
+      t.image = c; t.needsUpdate = true;
+    }
+  });
+}
+// On phones, load one model at a time so only one full-size texture is in memory at once.
+let queue = Promise.resolve();
+const gate = (job) => (MOBILE ? (queue = queue.then(job, job)) : job());
+
+// size: { length } for animals (nose to tail along the body) or { height } for people.
+// facing: which way the model looks in its file: "+x", "-x", "+z" or "-z".
+export const MODELS = {
+  runner:        { file: "runner.glb",        height: 1.85, facing: "+x", rig: "human" },
+  runnerFemale:  { file: "runner-female.glb", height: 1.75, facing: "+z", rig: "human" },
+  lion:          { file: "lion.glb",          length: 2.7,  facing: "+x", rig: "quad", belly: 0.48 },
+  hyena:         { file: "hyena.glb",         length: 1.8,  facing: "+x", rig: "quad", belly: 0.5 },
+  elephant:      { file: "elephant.glb",      length: 4.6,  facing: "+x", rig: "quad", belly: 0.42, neck: 0.3 },
+  buffalo:       { file: "buffalo.glb",       length: 3.0,  facing: "+x", rig: "quad", belly: 0.42 },
+  zebra:         { file: "zebra.glb",         length: 2.5,  facing: "+x", rig: "quad", belly: 0.5, neck: 0.3 },
+  warthog:       { file: "warthog.glb",       length: 1.5,  facing: "+x", rig: "quad", belly: 0.42 },
+};
+const TURN = { "+x": Math.PI / 2, "-x": -Math.PI / 2, "+z": Math.PI, "-z": 0 };
+
+function normalize(scene, spec) {
+  const inner = scene;
+  inner.rotation.y = TURN[spec.facing];
+  inner.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner), size = box.getSize(new THREE.Vector3());
+  const s = spec.height ? spec.height / size.y : spec.length / Math.max(size.x, size.z);
+  inner.scale.multiplyScalar(s);
+  inner.updateMatrixWorld(true);
+  box.setFromObject(inner);
+  const c = box.getCenter(new THREE.Vector3());
+  inner.position.x -= c.x; inner.position.z -= c.z; inner.position.y -= box.min.y;   // centred, feet on the ground
+  inner.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  const wrap = new THREE.Group(); wrap.add(inner);
+  return wrap;
+}
+
+// Resolves to a fresh copy each call (geometry and textures are shared, so copies are cheap).
+export function loadModel(key) {
+  if (cache.has(key)) return cache.get(key).then((m) => SkeletonUtils.clone(m));
+  const spec = MODELS[key];
+  if (!cache.has(key)) cache.set(key, gate(() => new Promise((res, rej) => loader.load(BASE + spec.file, (g) => {
+    fitTextures(g.scene);
+    const m = normalize(g.scene, spec);
+    // give the frozen model a skeleton so its legs (and arms) can move
+    if (spec.rig === "human") rigHumanoid(m);
+    else if (spec.rig === "quad") rigQuadruped(m, spec);
+    res(m);
+  }, undefined, rej))));
+  return cache.get(key).then((m) => SkeletonUtils.clone(m));
+}
+
+// Whole scenes (level pieces) load as-is.
+export function loadScene(file) {
+  if (!cache.has(file)) cache.set(file, gate(() => new Promise((res, rej) => loader.load(BASE + file, (g) => {
+    fitTextures(g.scene);
+    g.scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; } });
+    res(g.scene);
+  }, undefined, rej))));
+  return cache.get(file);
+}
+
+// Start loading models early; ready(key) tells whether a model has finished.
+const done = new Set();
+export function preload(keys) { for (const k of keys) loadModel(k).then(() => done.add(k)).catch(() => done.add(k)); }
+export const ready = (key) => done.has(key);

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6F86A8"/>
+      <stop offset=".55" stop-color="#F4B26A"/>
+      <stop offset="1" stop-color="#FFD99A"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C0633A"/>
+      <stop offset="1" stop-color="#8E3F22"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="120" height="120" rx="27"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="120" height="120" fill="url(#sky)"/>
+    <circle cx="38" cy="66" r="15" fill="#FFF3D6" opacity=".95"/>
+    <path d="M0 78 C30 70 50 74 72 70 S110 66 120 70 V120 H0Z" fill="#B88A45"/>
+    <path d="M52 120 L58 78 H62 L68 120Z" fill="url(#road)"/>
+    <path d="M0 92 C26 86 44 90 60 88 S100 84 120 88 V120 H0Z" fill="#C9A24E" opacity=".55"/>
+    <g fill="#2A1B12">
+      <rect x="85" y="44" width="3.2" height="30" rx="1.4"/>
+      <path d="M86.6 52 L76 44 L77.6 42.4 L86.6 49Z M86.6 50 L97 41 L98.4 42.8 L86.6 53Z"/>
+      <ellipse cx="86" cy="40" rx="22" ry="5.5"/>
+      <ellipse cx="80" cy="36.5" rx="11" ry="3.4"/>
+    </g>
+    <path d="M57 120 L59 106 H61 L63 120Z" fill="#E4572E" opacity=".9"/>
+  </g>
+</svg>

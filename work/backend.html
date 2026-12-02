@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A0A0A">
+<title>Backend &amp; Databases · Chretien Banza</title>
+<meta name="description" content="Backend &amp; Databases projects by Chretien Banza: APIs, data models and security that keep real money and real users safe.">
+<link rel="icon" href="../assets/favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+
+</style>
+<script>
+  // A page reached through a view transition skips its own entrance animation (the morph already does it).
+  addEventListener("pagereveal", (e) => { if (e.viewTransition) document.documentElement.classList.add("vt"); });
+</script>
+<script>
+  // Page-to-page motion only when a folder was clicked; every other link switches instantly.
+  document.addEventListener("click", (e) => { window.__folder = !!e.target.closest("a.sfolder, .others a"); }, true);
+  addEventListener("pageswap", (e) => { if (e.viewTransition && !window.__folder) e.viewTransition.skipTransition(); window.__folder = false; });
+</script>
+<script type="speculationrules">{"prerender":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+</head>
+<body style="--c:#7C5CFA;--c2:#D3C8FF">
+<div class="wrap">
+  <nav class="top">
+    <a class="back" href="../projects.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>All projects</a>
+    <a class="brand" href="../index.html"><span>C</span>Chretien</a>
+  </nav>
+
+  <header class="head">
+    <div class="title">
+      <div class="big" style="view-transition-name: folder-backend"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
+      <h1>Backend &amp; Databases</h1>
+    </div>
+    <p class="line">5 projects · APIs, data models and security that keep real money and real users safe.</p>
+  </header>
+
+  <main class="list">
+    <article class="card">
+      
+      <div class="body">
+        <div class="title-row">
+          
+          <div>
+            <h2>dizko API and database</h2>
+            <p class="role">Co-founder &amp; engineer · 2025 – now</p>
+          </div>
+        </div>
+        <p class="sum">Everything behind the dizko apps.</p>
+        <ul><li>340 API endpoints in TypeScript on Node</li><li>A 68-table Postgres database on Supabase, built through 91 migrations, with row-level security</li><li>Monthly fan subscriptions and creator payouts with Stripe Connect</li><li>Tokens for live calls, push notifications and real-time updates</li></ul>
+        <div class="foot">
+          <p class="stack">TypeScript · Node · PostgreSQL · Supabase · Stripe Connect · LiveKit</p>
+          <div class="links"><span class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private code</span></div>
+        </div>
+      </div>
+    </article>
+    <article class="card">
+      
+      <div class="body">
+        <div class="title-row">
+          
+          <div>
+            <h2>DrawFi backend</h2>
+            <p class="role">Co-founder &amp; engineer · 2023 – 2026</p>
+          </div>
+        </div>
+        <p class="sum">The services behind a construction-loan platform used in a bank pilot.</p>
+        <ul><li>A Rust backend split into modules: draw requests, bank, cost breakdown and audit log</li><li>A state machine so a draw request can only move through approved steps</li><li>Locked the production database down with row-level security, across 20 migrations</li></ul>
+        <div class="foot">
+          <p class="stack">Rust · PostgreSQL · Supabase</p>
+          <div class="links"><a class="btn" href="https://drawfi.io" target="_blank" rel="noopener">Visit drawfi.io ↗</a><span class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private code</span></div>
+        </div>
+      </div>
+    </article>
+    <article class="card">
+      
+      <div class="body">
+        <div class="title-row">
+          
+          <div>
+            <h2>Paye Mon Loyer</h2>
+            <p class="role">Builder · 2025 – 2026</p>
+          </div>
+        </div>
+        <p class="sum">A rent app for Africa: track payments, manage tenants and build a credit history from rent.</p>
+        <ul><li>Wrote 128 of the 129 commits</li><li>13 serverless functions hold all the business logic, so the app itself is never trusted</li><li>Mobile-money payments through FlexPay, confirmed by a secure callback</li></ul>
+        <div class="foot">
+          <p class="stack">TypeScript · Supabase Edge Functions · PostgreSQL</p>
+          <div class="links"><span class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private code</span></div>
+        </div>
+      </div>
+    </article>
+    <article class="card">
+      
+      <div class="body">
+        <div class="title-row">
+          
+          <div>
+            <h2>GradPath API</h2>
+            <p class="role">Frontend &amp; API engineer · 2026</p>
+          </div>
+        </div>
+        <p class="sum">The backend for the AI degree-planning advisor.</p>
+        <ul><li>A Fastify API where every request is checked with Zod before it runs</li><li>Reads degree worksheets and answers questions with Google Gemini</li></ul>
+        <div class="foot">
+          <p class="stack">TypeScript · Fastify · Zod · Gemini · Supabase</p>
+          <div class="links"><span class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private code</span></div>
+        </div>
+      </div>
+    </article>
+    <article class="card">
+      
+      <div class="body">
+        <div class="title-row">
+          
+          <div>
+            <h2>TrackStar</h2>
+            <p class="role">Team member (5 people) · 2026</p>
+          </div>
+        </div>
+        <p class="sum">A fitness tracker built as a team project.</p>
+        <ul><li>Worked on the Flask backend and the React front end</li></ul>
+        <div class="foot">
+          <p class="stack">Python · Flask · React</p>
+          <div class="links"><span class="private"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Private code</span></div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <section class="more">
+    <h2>More folders</h2>
+    <div class="others"><a href="frontend.html" style="--c:#069BE5;--c2:#A9E2FB"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg><span>Frontend</span></a><a href="apps.html" style="--c:#FF9500;--c2:#FFDAA6"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg><span>Mobile &amp; Desktop</span></a><a href="data-science.html" style="--c:#20B07A;--c2:#A8EBCD"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg><span>Data Science &amp; AI</span></a><a href="analytics.html" style="--c:#FF5C8A;--c2:#FFC6D6"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg><span>Data Analytics</span></a></div>
+  </section>
+
+  <footer><a href="mailto:chretienbanza1@gmail.com">Email me</a><span>© 2026 Chretien Banza</span></footer>
+</div>
+<script>
+
+  // Folders: browsers without page morphing get a short pop and fade before leaving.
+  if (!("CSSViewTransitionRule" in window) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll("a.sfolder, .others a").forEach((a) => a.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault(); a.classList.add("opening"); document.body.classList.add("leaving");
+      setTimeout(() => { location.href = a.href; }, 300);
+    }));
+  }
+  addEventListener("pageshow", () => { document.body.classList.remove("leaving"); document.querySelectorAll(".opening").forEach((a) => a.classList.remove("opening")); });
+
+</script>
+</body>
+</html>
