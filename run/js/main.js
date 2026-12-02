@@ -9,7 +9,7 @@ import { createRunner } from "./runner.js";
 import { createDust } from "./dust.js";
 import { initAudio, play, setMuted, isMuted, startMusic, stopMusic } from "./audio.js";
 import { createWorld } from "./world.js";
-import { manager, preload, ready } from "./models.js";
+import { manager, preload, ready, progress, MODELS } from "./models.js";
 
 // ---------- renderer, scene, light ----------
 const canvas = document.getElementById("c");
@@ -55,27 +55,41 @@ const world = createWorld(scene, "lowveld", () => sections.forEach((s) => (s.gro
 // Play unlocks only when both your road and your runner are ready, so nobody ever sees a stand-in
 let loadPct = 0;
 const playBar = document.getElementById("playBar"), playLbl = document.getElementById("playLbl");
-// Play unlocks once the road, the runner and all six animals are loaded, and everything has been
-// drawn once off-screen (so the graphics card is ready and the launch is smooth).
+// Play unlocks as soon as your road and runner are ready. The animals then load in the background
+// (each one is pre-drawn off-screen as it arrives), and encounters only use animals that have loaded.
 const ANIMAL_KEYS = ["lion", "hyena", "elephant", "buffalo", "zebra", "warthog"];
-let warmed = false, warming = false;
+let warmed = false, warming = false, animalsAsked = false;
+const warmedAnimals = new Set();
 function warmUp() {
   warming = true;
-  const undoA = director.warm(), undoL = level.warm();   // animals put on their realistic models a moment later
+  const undoL = level.warm();
+  setTimeout(() => { renderer.compile(scene, camera); renderer.render(scene, camera); undoL(); warmed = true; }, 60);
+}
+// Upload one animal's textures and shaders a little at a time so a run in progress never stutters.
+function warmAnimal(key) {
+  warmedAnimals.add(key);
+  const undo = director.warmModel(key);
   setTimeout(() => {
-    renderer.compile(scene, camera);                   // prepare every material now, not mid-run
-    renderer.render(scene, camera);
-    undoA(); undoL(); warmed = true;
-  }, 120);
+    const tex = new Set();
+    scene.traverse((o) => { if (o.isMesh && o.position && o.visible) for (const m of [].concat(o.material)) for (const k in m) if (m[k] && m[k].isTexture) tex.add(m[k]); });
+    const list = [...tex]; let i = 0;
+    const step = () => {
+      if (i < list.length) { renderer.initTexture(list[i++]); setTimeout(step, 30); return; }
+      (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))).finally(undo);
+    };
+    step();
+  }, 30);
 }
 setInterval(() => {
-  const loaded = world.ready && runner.ready && ANIMAL_KEYS.every(ready);
-  if (loaded && !warmed && !warming) warmUp();
-  const ok = loaded && warmed;
+  const base = world.ready && runner.ready;
+  if (base && !warmed && !warming) warmUp();
+  if (base && !animalsAsked) { animalsAsked = true; preload(ANIMAL_KEYS); }
+  if (warmed) for (const k of ANIMAL_KEYS) if (ready(k) && !warmedAnimals.has(k)) { warmAnimal(k); break; }
+  const ok = base && warmed;
+  loadPct = Math.max(loadPct, Math.min(99, progress(["lowveld.glb", MODELS[pickRunner()]?.file || "runner.glb"])));
   playBtn.disabled = !ok;
-  const n = ANIMAL_KEYS.filter(ready).length, base = world.ready && runner.ready;
-  playLbl.textContent = ok ? "Play" : loaded ? "Getting ready…" : base ? `Waking the animals ${n}/6` : `Loading ${loadPct}%`;
-  playBar.style.width = (ok ? 100 : base ? 40 + n * 9 : Math.min(loadPct, 40)) + "%";
+  playLbl.textContent = ok ? "Play" : base ? "Getting ready…" : `Loading ${loadPct}%`;
+  playBar.style.width = (ok ? 100 : base ? 95 : Math.min(loadPct, 94)) + "%";
 }, 200);
 // Runner choice (your two Dustbound runners); the animated stand-in shows until the model loads.
 const pickRunner = () => { try { return localStorage.getItem("lowveld-runner") || "runner"; } catch { return "runner"; } };
@@ -91,12 +105,11 @@ function showRunner(key) {
 }
 function setRunner(key) {
   try { localStorage.setItem("lowveld-runner", key); } catch {}
+  loadPct = 0;
   scene.remove(runner.root); runner = createRunner("../assets/models/runner.glb", key); scene.add(runner.root);
   showRunner(key);
 }
 const stepRunner = (d) => { const i = RUNNERS.findIndex((r) => r.key === pickRunner()); setRunner(RUNNERS[(i + d + RUNNERS.length) % RUNNERS.length].key); play("jump"); };
-manager.onProgress = (url, done, total) => { loadPct = Math.max(loadPct, Math.min(99, Math.round((done / total) * 100))); };
-manager.onLoad = () => { loadPct = 100; };
 const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
 shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.02; scene.add(shadowBlob);
 
@@ -122,7 +135,6 @@ const ctx = {
 };
 ctx.modelReady = ready;
 const director = createDirector(ctx);
-preload(["lion", "hyena", "elephant", "buffalo", "zebra", "warthog"]);
 
 // ---------- state ----------
 const S = { mode: "show", cineT: 0, running: false, paused: false, dead: false, lane: 0, x: 0, y: 0, vy: 0, slide: 0, speed: 15, dist: 0, coins: 0, deadT: 0, phase: "rows", phaseT: 0, shake: 0 };

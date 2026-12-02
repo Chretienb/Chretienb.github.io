@@ -184,6 +184,12 @@ export function createDirector(ctx) {
       const made = Object.keys(CREATE).map((k) => { const a = get(k); a.root.position.set(0, -50, 0); a.animate?.(0.016, 1); return a; });
       return () => made.forEach(release);
     },
+    // Build the encounter animals that use one model (off-screen), once that model has loaded.
+    warmModel(model) {
+      const made = Object.keys(CREATE).filter((k) => (k === "calf" || k === "herdAdult" ? "elephant" : k) === model)
+        .map((k) => { const a = get(k); a.root.position.set(0, -50, 0); a.animate?.(0.016, 1); return a; });
+      return () => made.forEach((a) => { if (!active || !active.animals.includes(a)) release(a); });
+    },
     start(kind = next()) { if (!kind) return null; active = TYPES[kind](); return kind; },
     update(dt, v) {
       if (!active) return;

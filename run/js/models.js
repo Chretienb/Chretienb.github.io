@@ -9,6 +9,14 @@ const BASE = "../assets/models/dustbound/";
 export const manager = new THREE.LoadingManager();
 const loader = new GLTFLoader(manager);
 const cache = new Map();
+// Download progress per file, in bytes, so the Play button can show a real percentage.
+const bytes = {};
+const track = (file) => (e) => { bytes[file] = [e.loaded, e.total || e.loaded]; };
+export function progress(files) {
+  let got = 0, all = 0;
+  for (const f of files) { const b = bytes[f]; if (!b) return Math.round(got / Math.max(all, 1) * 50); got += b[0]; all += b[1]; }
+  return all ? Math.round((got / all) * 100) : 0;
+}
 
 // Phones can't hold these textures at full size (4096 px maps need ~1.3 GB of graphics memory in total),
 // so on phones each texture is redrawn at 1024 px as it loads. The files themselves are untouched,
@@ -78,7 +86,7 @@ export function loadModel(key) {
     if (spec.rig === "human") rigHumanoid(m);
     else if (spec.rig === "quad") rigQuadruped(m, spec);
     res(m);
-  }, undefined, rej))));
+  }, track(spec.file), rej))));
   return cache.get(key).then((m) => SkeletonUtils.clone(m));
 }
 
@@ -88,7 +96,7 @@ export function loadScene(file) {
     fitTextures(g.scene);
     g.scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; } });
     res(g.scene);
-  }, undefined, rej))));
+  }, track(file), rej))));
   return cache.get(file);
 }
 
