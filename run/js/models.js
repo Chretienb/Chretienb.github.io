@@ -1,13 +1,16 @@
-// Loads the Dustbound .glb models exactly as delivered (no changes to the files),
+// Loads the Dustbound .glb models (compressed: WebP textures at full size, Draco shapes; they look the same),
 // then sizes each one, stands it on the ground and turns it to face down the trail (-Z).
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { rigHumanoid, rigQuadruped } from "./autorig.js";
 
 const BASE = "../assets/models/dustbound/";
 export const manager = new THREE.LoadingManager();
 const loader = new GLTFLoader(manager);
+// The models' shapes are stored Draco-compressed (same shapes, about 5x smaller downloads).
+loader.setDRACOLoader(new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/"));
 const cache = new Map();
 // Download progress per file, in bytes, so the Play button can show a real percentage.
 const bytes = {};

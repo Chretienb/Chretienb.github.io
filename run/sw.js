@@ -1,6 +1,6 @@
 // Keeps the game's big files (3D models and the three.js library) on this device after the first
 // visit, so the game opens instantly next time. Change VERSION when a model file changes.
-const VERSION = "dustbound-v1";
+const VERSION = "dustbound-v2";
 const BIG = (url) => /\/assets\/models\/.+\.glb$/.test(url.pathname) || url.hostname === "cdn.jsdelivr.net";
 
 self.addEventListener("install", () => self.skipWaiting());
