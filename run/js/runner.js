@@ -120,12 +120,12 @@ export function createRunner(url, modelKey) {
     const drop = s.slide > 0 && !s.dead ? -0.5 : 0;                   // sit the hips down on the dirt while sliding
     custom.position.y += (drop - custom.position.y) * (1 - Math.exp(-dt * 18));
     // slide: tip the whole body back (feet first, about 65 degrees) so he slides low under the branch
-    const lean = s.dead ? -Math.min(1.5, s.deadT * 5) : s.slide > 0 ? 0.78 : mocap ? -0.06 * run : -0.1 * run;
+    const lean = s.dead ? -Math.min(1.5, s.deadT * 5) : s.fly ? -0.6 : s.slide > 0 ? 0.78 : mocap ? -0.06 * run : -0.1 * run;   // fly: lean into it like a superhero
     custom.rotation.x += (lean - custom.rotation.x) * (1 - Math.exp(-dt * (s.slide > 0 ? 18 : 12)));  // lean forward, slide back, fall
     custom.rotation.z = s.tilt;
   };
 
-  // s: { running, dead, deadT, speed, y, slide, tilt }
+  // s: { running, dead, deadT, speed, y, slide, tilt, fly }
   api.update = (dt, s) => {
     if (custom) { updateCustom(dt, s); return; }
     if (api.model) {

@@ -10,6 +10,7 @@ import { createDust } from "./dust.js";
 import { initAudio, play, setMuted, isMuted, startMusic, stopMusic } from "./audio.js";
 import { createWorld } from "./world.js";
 import { manager, preload, ready, progress, MODELS } from "./models.js";
+import { POWERS, powerIcon } from "./components/power.js";
 
 // ---------- renderer, scene, light ----------
 const canvas = document.getElementById("c");
@@ -137,7 +138,7 @@ ctx.modelReady = ready;
 const director = createDirector(ctx);
 
 // ---------- state ----------
-const S = { mode: "show", cineT: 0, running: false, paused: false, dead: false, lane: 0, x: 0, y: 0, vy: 0, slide: 0, speed: 15, dist: 0, coins: 0, deadT: 0, phase: "rows", phaseT: 0, shake: 0 };
+const S = { mode: "show", cineT: 0, running: false, paused: false, dead: false, lane: 0, x: 0, y: 0, vy: 0, slide: 0, speed: 15, dist: 0, coins: 0, deadT: 0, phase: "rows", phaseT: 0, shake: 0, power: null, powerT: 0, grace: 0, flyK: 0, dashK: 0 };
 const getBest = () => { try { return +localStorage.getItem("lowveld-best") || 0; } catch { return 0; } };
 const setBest = (v) => { try { localStorage.setItem("lowveld-best", String(v)); } catch {} };
 const score = () => Math.floor(S.dist) + S.coins * 10;
@@ -145,7 +146,8 @@ const score = () => Math.floor(S.dist) + S.coins * 10;
 function reset(running) {
   initAudio();
   director.stop(); level.clear(); dust.clear(); ctx.clearWarn();
-  Object.assign(S, { running, paused: false, dead: false, lane: 0, x: 0, y: 0, vy: 0, slide: 0, speed: 15, dist: 0, coins: 0, deadT: 0, phase: "rows", phaseT: 0, shake: 0 });
+  Object.assign(S, { running, paused: false, dead: false, lane: 0, x: 0, y: 0, vy: 0, slide: 0, speed: 15, dist: 0, coins: 0, deadT: 0, phase: "rows", phaseT: 0, shake: 0, power: null, powerT: 0, grace: 0, flyK: 0, dashK: 0 });
+  $("power").classList.remove("show");
   ["start", "over", "paused"].forEach((id) => $(id).classList.add("hidden"));
 }
 // From the start screen: the camera swoops behind the runner, then 3 · 2 · 1 · GO!
@@ -155,6 +157,7 @@ function quickRestart() { reset(true); S.mode = "play"; document.body.classList.
 function toMenu() { stopMusic(0.4); reset(false); S.mode = "show"; $("start").classList.remove("hidden"); $("bestTop").textContent = getBest(); document.body.classList.add("menu"); }
 function die() {
   if (S.dead) return;
+  S.power = null; $("power").classList.remove("show");
   S.dead = true; S.running = false; S.deadT = 0; S.shake = 0.45; play("thud"); stopMusic(1.5);
   const sc = score(), best = Math.max(getBest(), sc); setBest(best);
   $("final").textContent = sc; $("finalCoins").textContent = S.coins; $("best").textContent = best;
@@ -162,11 +165,24 @@ function die() {
 }
 function togglePause() { if (!S.running) return; S.paused = !S.paused; $("paused").classList.toggle("hidden", !S.paused); if (S.paused) stopMusic(0.3); else startMusic(); }
 
+// ---------- super powers ----------
+function startPower(kind) {
+  S.power = kind; S.powerT = POWERS[kind].time;
+  $("powerIcon").src = powerIcon(kind).toDataURL(); $("powerName").textContent = POWERS[kind].name;
+  $("power").style.setProperty("--c", POWERS[kind].color); $("power").classList.add("show");
+  play("power"); if (kind === "fly") { S.slide = 0; play("whoosh"); }
+}
+function endPower() {
+  if (S.power === "fly") { S.vy = 0; S.grace = 1.3; }          // glide back down; a moment to land safely
+  if (S.power === "dash") S.grace = 0.8;
+  S.power = null; $("power").classList.remove("show");
+}
+
 // ---------- controls: keyboard + swipe ----------
 const move = (d) => { if (S.running && !S.paused) S.lane = Math.max(-1, Math.min(1, S.lane + d)); };
 const jump = () => { if (S.running && !S.paused && S.y <= 0.001) { S.vy = 9.8; S.slide = 0; play("jump"); } };
 const slide = () => {
-  if (!S.running || S.paused) return;
+  if (!S.running || S.paused || S.power === "fly") return;
   if (S.y > 0.001) S.vy = -22;
   if (S.slide <= 0) for (let i = 0; i < 8; i++) dust.emit(S.x + (Math.random() - 0.5) * 0.8, 0.15, -0.2 - Math.random(), 0.9);   // a burst of red dust
   S.slide = 0.85;
@@ -211,7 +227,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const live = S.running && !S.paused;
-  const v = live ? S.speed : S.dead ? Math.max(0, S.speed * (1 - S.deadT * 3)) : 0;
+  const v = live ? S.speed * (S.power === "dash" ? 1.8 : 1) : S.dead ? Math.max(0, S.speed * (1 - S.deadT * 3)) : 0;
 
   // the swoop + countdown, then go
   if (S.mode === "cine") {
@@ -231,7 +247,11 @@ function frame(now) {
     S.speed = Math.min(30, S.speed + dt * 0.28);
     S.dist += v * dt * 0.5;
     S.x += (laneX(S.lane) - S.x) * (1 - Math.exp(-dt * 16));
-    S.vy -= 27 * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0 && S.vy < 0) S.vy = 0;
+    if (S.power === "fly") { S.y += (3.2 + Math.sin(now / 320) * 0.15 - S.y) * (1 - Math.exp(-dt * 4)); S.vy = 0; }
+    else { S.vy -= 27 * dt; S.y = Math.max(0, S.y + S.vy * dt); if (S.y === 0 && S.vy < 0) S.vy = 0; }
+    if (S.power && (S.powerT -= dt) <= 0) endPower();
+    S.grace = Math.max(0, S.grace - dt);
+    $("powerBar").style.transform = S.power ? `scaleX(${S.powerT / POWERS[S.power].time})` : "";
     S.slide = Math.max(0, S.slide - dt);
 
     // rhythm: obstacle rows -> clear the trail -> a wildlife encounter -> rows again
@@ -246,23 +266,27 @@ function frame(now) {
   for (const s of sections) { s.group.position.z += v * dt; if (s.group.position.z > SECTION * 1.5) { s.group.position.z -= NT * SECTION; s.reset(); } }
   world.update(dt, v);
   for (const f of far) { f.position.z += v * dt * 0.35; if (f.position.z > 80) f.position.z -= 1000; }
-  level.update(dt, v, live && S.phase === "rows", live && S.phase === "clearing");
+  level.update(dt, v, live && S.phase === "rows", live && S.phase === "clearing", live && S.power === "fly" && S.powerT > 2);
   director.update(dt, v);
   dust.update(dt, v);
 
   if (live) {
-    const p = { x: S.x, y: S.y, top: S.y + (S.slide > 0 ? 0.95 : 1.95), lane: S.lane };
+    const p = { x: S.x, y: S.y, top: S.y + (S.slide > 0 ? 0.95 : 1.95), lane: S.lane,
+      smash: S.power === "dash", ghost: S.power === "fly" || S.grace > 0 };
+    if (S.power === "magnet") level.attract(p, dt);
     const r = level.check(p);
-    if (r === "hit") die();
-    else if (r > 0) { S.coins += r; play("coin"); }
-    if (director.hit(p)) die();
+    if (r.coins) { S.coins += r.coins; play("coin"); }
+    if (r.power) startPower(r.power);
+    if (r.smashed) { play("smash"); S.shake = Math.max(S.shake, 0.2); for (let i = 0; i < 14; i++) dust.emit(S.x + (Math.random() - 0.5) * 1.4, 0.4 + Math.random(), -1 - Math.random() * 2, 1.2); }
+    if (r.hit) die();
+    else if (!S.power && S.grace <= 0 && director.hit(p)) die();
   }
 
   // runner
   runner.root.position.set(S.x, S.y, 0);
-  runner.update(dt, { running: S.running, dead: S.dead, deadT: S.deadT, speed: S.speed, y: S.y, slide: S.slide, tilt: (laneX(S.lane) - S.x) * 0.15 });
+  runner.update(dt, { running: S.running, dead: S.dead, deadT: S.deadT, speed: S.speed * (S.power === "dash" ? 1.6 : 1), y: S.y, slide: S.slide, fly: S.power === "fly", tilt: (laneX(S.lane) - S.x) * 0.15 });
   shadowBlob.position.x = S.x; shadowBlob.scale.setScalar(1 - Math.min(0.6, S.y * 0.18));
-  if (live && S.y === 0 && Math.random() < (S.slide > 0 ? 0.6 : 0.12)) dust.emit(S.x, 0.1, S.slide > 0 ? -0.4 : 0.4, S.slide > 0 ? 0.8 : 0.5);
+  if (live && S.y === 0 && Math.random() < (S.power === "dash" ? 0.9 : S.slide > 0 ? 0.6 : 0.12)) dust.emit(S.x, 0.1, S.slide > 0 ? -0.4 : 0.4, S.slide > 0 ? 0.8 : 0.5);
 
   // warning glow pulses; banner times out
   const pulse = 0.26 + Math.sin(now / 110) * 0.1;
@@ -272,8 +296,12 @@ function frame(now) {
   // camera: behind and above, easing with the lane
   S.shake = Math.max(0, S.shake - dt);
   const sh = S.shake * 0.5;
-  const playPos = new THREE.Vector3(S.x * 0.55 + (Math.random() - 0.5) * sh, 3.5 + S.y * 0.35 + (Math.random() - 0.5) * sh, 6.6);
-  const playLook = new THREE.Vector3(S.x * 0.75, 1.35 + S.y * 0.2, -8);
+  S.flyK += ((S.power === "fly" ? 1 : 0) - S.flyK) * (1 - Math.exp(-dt * 3));
+  S.dashK += ((S.power === "dash" ? 1 : 0) - S.dashK) * (1 - Math.exp(-dt * 5));
+  const fov = baseFov + S.dashK * 12;                           // dash: the view stretches with speed
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  const playPos = new THREE.Vector3(S.x * 0.55 + (Math.random() - 0.5) * sh, 3.5 + S.y * (0.35 + 0.2 * S.flyK) + (Math.random() - 0.5) * sh, 6.6 + 2.2 * S.flyK);
+  const playLook = new THREE.Vector3(S.x * 0.75, 1.35 + S.y * (0.2 + 0.35 * S.flyK), -8);
   const portrait = innerHeight > innerWidth;
   const th = 0.55 + Math.sin(now / 5200) * 0.45, r = portrait ? 4.8 : 3.8;     // slow orbit in front of the runner
   const showPos = new THREE.Vector3(Math.sin(th) * r, portrait ? 1.35 : 1.3, -Math.cos(th) * r);
@@ -294,13 +322,14 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+let baseFov = 62;
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = w < h ? 74 : 62; camera.updateProjectionMatrix();
+  camera.aspect = w / h; baseFov = w < h ? 74 : 62; camera.fov = baseFov; camera.updateProjectionMatrix();
 }
 addEventListener("resize", resize); resize();
 requestAnimationFrame(frame);
 
 // for quick checks from the console
-window.__game = { S, director, level, start, scene, camera, renderer, world, get runner() { return runner; } };
+window.__game = { S, director, level, start, startPower, scene, camera, renderer, world, get runner() { return runner; } };

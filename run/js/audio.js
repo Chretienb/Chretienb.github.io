@@ -57,6 +57,12 @@ export function play(name) {
     tone(t, 0.12, "triangle", 660, 660, 0.25);
   } else if (name === "go") {
     tone(t, 0.35, "triangle", 880, 1320, 0.28); tone(t + 0.05, 0.35, "sawtooth", 440, 660, 0.08, 2000);
+  } else if (name === "power") {           // bright rising arpeggio
+    [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.06, 0.18, "triangle", f, f, 0.16));
+  } else if (name === "whoosh") {
+    const f = noise(t, 0.7, 400, 1.2, 0.18, "bandpass"); f.frequency.exponentialRampToValueAtTime(2600, t + 0.6);
+  } else if (name === "smash") {
+    noise(t, 0.35, 900, 0.8, 0.5); tone(t, 0.25, "sine", 160, 50, 0.4);
   } else if (name === "jump") {
     noise(t, 0.15, 1200, 1, 0.06, "bandpass");
   }
