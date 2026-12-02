@@ -27,9 +27,10 @@
 <style>
   @view-transition { navigation: auto; }
   /* page-to-page: the folder morphs, everything else crossfades */
-  ::view-transition-group(*) { animation-duration: .6s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
-  ::view-transition-old(root) { animation: .3s ease both vt-out; }
-  ::view-transition-new(root) { animation: .45s ease .12s both vt-in; }
+  ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+  ::view-transition { background: #0A0A0A; }
+  ::view-transition-old(root) { animation: .16s ease-out both vt-out; }
+  ::view-transition-new(root) { animation: .32s ease .16s both vt-in; }
   @keyframes vt-out { to { opacity: 0; } }
   @keyframes vt-in { from { opacity: 0; } }
   /* browsers without it: fade out, then fade in */
@@ -142,7 +143,16 @@
 </script>
 <script>
   // Page-to-page motion only when a folder was clicked; every other link switches instantly.
-  document.addEventListener("click", (e) => { window.__folder = !!e.target.closest("a.sfolder, .others a"); }, true);
+  // A folder under "More folders" glides into the next page; the big folder here steps aside so it doesn't linger.
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a.sfolder, .others a"); window.__folder = !!a;
+    if (a && a.closest(".others")) {
+      const big = document.querySelector(".big"); if (big) { big.dataset.vt = big.dataset.vt || big.style.viewTransitionName; big.style.viewTransitionName = "none"; }
+      const fd = a.querySelector(".fd"); if (fd) fd.style.viewTransitionName = "folder-" + a.getAttribute("href").replace(".html", "");
+    }
+  }, true);
+  // coming back with the Back button: put the names back as they were
+  addEventListener("pageshow", () => { const big = document.querySelector(".big"); if (big && big.dataset.vt) big.style.viewTransitionName = big.dataset.vt; document.querySelectorAll(".others .fd").forEach((f) => (f.style.viewTransitionName = "")); });
   addEventListener("pageswap", (e) => { if (e.viewTransition && !window.__folder) e.viewTransition.skipTransition(); window.__folder = false; });
 </script>
 <script type="speculationrules">{"prerender":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
@@ -286,7 +296,8 @@
     const cards = document.querySelectorAll(".card");
     if (!("IntersectionObserver" in window)) { cards.forEach((c) => c.classList.add("in")); return; }
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
-    cards.forEach((c) => io.observe(c));
+    // cards already on screen when the page opens show at once (no fade on top of the page change)
+    cards.forEach((c) => { if (c.getBoundingClientRect().top < innerHeight) { c.style.transition = "none"; c.classList.add("in"); requestAnimationFrame(() => requestAnimationFrame(() => (c.style.transition = ""))); } else io.observe(c); });
   })();
 
   // Folders: browsers without page morphing get a short pop and fade before leaving.

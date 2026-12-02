@@ -27,9 +27,10 @@
 <style>
   @view-transition { navigation: auto; }
   /* page-to-page: the folder morphs, everything else crossfades */
-  ::view-transition-group(*) { animation-duration: .6s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
-  ::view-transition-old(root) { animation: .3s ease both vt-out; }
-  ::view-transition-new(root) { animation: .45s ease .12s both vt-in; }
+  ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+  ::view-transition { background: #0A0A0A; }
+  ::view-transition-old(root) { animation: .16s ease-out both vt-out; }
+  ::view-transition-new(root) { animation: .32s ease .16s both vt-in; }
   @keyframes vt-out { to { opacity: 0; } }
   @keyframes vt-in { from { opacity: 0; } }
   /* browsers without it: fade out, then fade in */
@@ -141,7 +142,12 @@
 </script>
 <script>
   // Page-to-page motion only when a folder was clicked; every other link switches instantly.
-  document.addEventListener("click", (e) => { window.__folder = !!e.target.closest("a.sfolder, .others a"); }, true);
+  // Only the tapped folder gets a transition name, so it alone glides into the next page (no ghosts of the others).
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a.sfolder, .others a"); window.__folder = !!a;
+    if (a) { const i = a.querySelector(".sf-icon"); if (i) i.style.viewTransitionName = i.dataset.vt; }
+  }, true);
+  addEventListener("pageshow", () => document.querySelectorAll(".sf-icon").forEach((i) => (i.style.viewTransitionName = "")));
   addEventListener("pageswap", (e) => { if (e.viewTransition && !window.__folder) e.viewTransition.skipTransition(); window.__folder = false; });
 </script>
 <script type="speculationrules">{"prerender":[{"where":{"href_matches":"/work/*"},"eagerness":"moderate"}]}</script>
@@ -158,23 +164,23 @@
   </header>
   <main class="grid">
       <a class="sfolder" href="work/frontend.html" style="--c:#069BE5;--c2:#A9E2FB;--i:0">
-        <div class="sf-icon" style="view-transition-name: folder-frontend"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
+        <div class="sf-icon" data-vt="folder-frontend"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
         <b>Frontend</b><span>6 projects</span>
       </a>
       <a class="sfolder" href="work/backend.html" style="--c:#7C5CFA;--c2:#D3C8FF;--i:1">
-        <div class="sf-icon" style="view-transition-name: folder-backend"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
+        <div class="sf-icon" data-vt="folder-backend"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
         <b>Backend &amp; Databases</b><span>5 projects</span>
       </a>
       <a class="sfolder" href="work/apps.html" style="--c:#FF9500;--c2:#FFDAA6;--i:2">
-        <div class="sf-icon" style="view-transition-name: folder-apps"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
+        <div class="sf-icon" data-vt="folder-apps"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
         <b>Mobile &amp; Desktop</b><span>3 projects</span>
       </a>
       <a class="sfolder" href="work/data-science.html" style="--c:#20B07A;--c2:#A8EBCD;--i:3">
-        <div class="sf-icon" style="view-transition-name: folder-data-science"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
+        <div class="sf-icon" data-vt="folder-data-science"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
         <b>Data Science &amp; AI</b><span>3 projects</span>
       </a>
       <a class="sfolder" href="work/analytics.html" style="--c:#FF5C8A;--c2:#FFC6D6;--i:4">
-        <div class="sf-icon" style="view-transition-name: folder-analytics"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
+        <div class="sf-icon" data-vt="folder-analytics"><svg class="fd" viewBox="100 100 1000 1000" aria-hidden="true"><path class="fd-back" d="M100 350C100 267 167 200 250 200H400C437 200 470 220 490 255C508 285 540 300 570 300H950C1033 300 1100 367 1100 450V900C1100 955 1055 1000 1000 1000H200C145 1000 100 955 100 900Z"/><path class="fd-sheet" d="M225 450Q200 450 200 425V350C200 322 222 300 250 300H372C390 300 402 308 410 318C440 360 495 400 570 400H975C989 400 1000 411 1000 425C1000 439 989 450 975 450Z"/></svg></div>
         <b>Data Analytics</b><span>3 projects</span>
       </a>
   </main>

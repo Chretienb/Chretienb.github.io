@@ -27,9 +27,10 @@
 <style>
   @view-transition { navigation: auto; }
   /* page-to-page: the folder morphs, everything else crossfades */
-  ::view-transition-group(*) { animation-duration: .6s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
-  ::view-transition-old(root) { animation: .3s ease both vt-out; }
-  ::view-transition-new(root) { animation: .45s ease .12s both vt-in; }
+  ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+  ::view-transition { background: #0A0A0A; }
+  ::view-transition-old(root) { animation: .16s ease-out both vt-out; }
+  ::view-transition-new(root) { animation: .32s ease .16s both vt-in; }
   @keyframes vt-out { to { opacity: 0; } }
   @keyframes vt-in { from { opacity: 0; } }
   /* browsers without it: fade out, then fade in */
