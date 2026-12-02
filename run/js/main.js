@@ -9,7 +9,7 @@ import { createRunner } from "./runner.js";
 import { createDust } from "./dust.js";
 import { initAudio, play, setMuted, isMuted, startMusic, stopMusic } from "./audio.js";
 import { createWorld } from "./world.js";
-import { manager, preload, ready, progress, MODELS } from "./models.js";
+import { manager, preload, ready, progress, MODELS, setRenderer } from "./models.js";
 import { POWERS, powerIcon } from "./components/power.js";
 
 // ---------- renderer, scene, light ----------
@@ -26,6 +26,7 @@ const scene = new THREE.Scene();
 scene.background = sky();
 scene.fog = new THREE.Fog(0xe6d6bd, 90, 260);          // light, far haze so your scenery keeps its own colours
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
+setRenderer(renderer, camera, scene);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x9a8670, 1.25));
 const sun = new THREE.DirectionalLight(0xfff3e2, 2.3);           // near-white sun, ahead and to the left
@@ -64,7 +65,9 @@ const warmedAnimals = new Set();
 function warmUp() {
   warming = true;
   const undoL = level.warm();
-  setTimeout(() => { renderer.compile(scene, camera); renderer.render(scene, camera); undoL(); warmed = true; }, 60);
+  // prepare every material without blocking the screen, then draw once off-screen
+  const prep = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera));
+  prep.catch(() => {}).then(() => requestAnimationFrame(() => { undoL(); warmed = true; }));
 }
 // Upload one animal's textures and shaders a little at a time so a run in progress never stutters.
 function warmAnimal(key) {
@@ -89,8 +92,9 @@ setInterval(() => {
   const ok = base && warmed;
   loadPct = Math.max(loadPct, Math.min(99, progress(["lowveld.glb", MODELS[pickRunner()]?.file || "runner.glb"])));
   playBtn.disabled = !ok;
-  playLbl.textContent = ok ? "Play" : base ? "Getting ready…" : `Loading ${loadPct}%`;
-  playBar.style.width = (ok ? 100 : base ? 95 : Math.min(loadPct, 94)) + "%";
+  const pct = ok ? 100 : Math.min(base ? 99 : 96, loadPct);
+  playLbl.textContent = ok ? "Play" : `Loading ${pct}%`;
+  playBar.style.width = pct + "%";
 }, 200);
 // Runner choice (your two Dustbound runners); the animated stand-in shows until the model loads.
 const pickRunner = () => { try { return localStorage.getItem("lowveld-runner") || "runner"; } catch { return "runner"; } };
@@ -223,7 +227,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && S.r
 $("best").textContent = getBest();
 
 // ---------- loop ----------
-let last = performance.now();
+let last = performance.now(), menuT = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const live = S.running && !S.paused;
@@ -303,7 +307,8 @@ function frame(now) {
   const playPos = new THREE.Vector3(S.x * 0.55 + (Math.random() - 0.5) * sh, 3.5 + S.y * (0.35 + 0.2 * S.flyK) + (Math.random() - 0.5) * sh, 6.6 + 2.2 * S.flyK);
   const playLook = new THREE.Vector3(S.x * 0.75, 1.35 + S.y * (0.2 + 0.35 * S.flyK), -8);
   const portrait = innerHeight > innerWidth;
-  const th = 0.55 + Math.sin(now / 5200) * 0.45, r = portrait ? 4.8 : 3.8;     // slow orbit in front of the runner
+  menuT += dt;
+  const th = 0.55 + Math.sin(menuT / 5.2) * 0.45, r = portrait ? 4.8 : 3.8;     // slow orbit in front of the runner
   const showPos = new THREE.Vector3(Math.sin(th) * r, portrait ? 1.35 : 1.3, -Math.cos(th) * r);
   const showLook = new THREE.Vector3(0, portrait ? 0.15 : 0.45, 0);           // aim low so he stands above the bottom panel
   if (S.mode === "show") { camera.position.copy(showPos); camera.lookAt(showLook); }

@@ -41,12 +41,15 @@ function makeBones(defs) {
   }
   return { map, list };
 }
-function skin(wrapper, parts, bones, weigh) {
+// Let the screen draw between chunks of work, so setting up a model never freezes the game.
+const pause = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+async function skin(wrapper, parts, bones, weigh) {
   const v = new THREE.Vector3();
   for (const { g, material } of parts) {
     const pos = g.attributes.position, n = pos.count;
     const idx = new Uint16Array(n * 4), wts = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
+      if ((i & 4095) === 4095) await pause();
       v.fromBufferAttribute(pos, i);
       const w = weigh(v); let sum = 0, k = 0;
       for (const [name, wt] of w) { if (wt <= 0.001 || k > 3) continue; idx[i * 4 + k] = bones.map[name].userData.index; wts[i * 4 + k] = wt; sum += wt; k++; }
@@ -65,7 +68,7 @@ function skin(wrapper, parts, bones, weigh) {
 }
 
 // ---------------- people ----------------
-export function rigHumanoid(wrapper) {
+export async function rigHumanoid(wrapper) {
   const parts = bake(wrapper), P = sample(parts);
   const H = maxOf(P, (p) => p[1]);
   const band = (a, b) => P.filter((p) => p[1] >= a * H && p[1] < b * H);
@@ -94,6 +97,7 @@ export function rigHumanoid(wrapper) {
     const T = W.clone().add(W.clone().sub(E).setLength(0.09 * k));     // fingertips
     arm[side] = { S, E, W, T, up: S.distanceTo(E), lo: E.distanceTo(T) };
   }
+  await pause();
   const L = arm[-1], R = arm[1];
   const B = makeBones([
     ["hips", null, 0, 0.52 * H, zc], ["spine", "hips", 0, 0.63 * H, zc], ["chest", "spine", 0, 0.74 * H, zc], ["head", "chest", 0, 0.86 * H, zc],
@@ -110,6 +114,7 @@ export function rigHumanoid(wrapper) {
   // Where the gap between body and arm is, height by height (every 2% of height), per side.
   const gapAt = { "-1": [], "1": [] };
   for (let i = 0; i < 30; i++) {
+    if (i % 6 === 5) await pause();
     const lo = 0.34 + i * 0.02;
     for (const side of [-1, 1]) {
       const v = band(lo, lo + 0.02).filter((p) => Math.sign(p[0]) === side).map((p) => Math.abs(p[0])).sort((a, b) => a - b);
@@ -135,7 +140,8 @@ export function rigHumanoid(wrapper) {
     if (h < 0.84) { const a = smooth(0.56, 0.66, h), b = smooth(0.68, 0.78, h); return [["hips", 1 - a], ["spine", a * (1 - b)], ["chest", b]]; }
     const hd = smooth(0.83, 0.88, h); return [["chest", 1 - hd], ["head", hd]];
   };
-  skin(wrapper, parts, B, (v) => {
+  await pause();
+  await skin(wrapper, parts, B, (v) => {
     const h = v.y / H;
     const base = torso(v, h);
     if (h < 0.34 || h > 0.86 || Math.abs(v.x) < 0.07 * k || bodySide(v, h)) return base;
@@ -186,7 +192,7 @@ export function humanAnimator(root) {
 }
 
 // ---------------- four-legged animals ----------------
-export function rigQuadruped(wrapper, opts = {}) {
+export async function rigQuadruped(wrapper, opts = {}) {
   const parts = bake(wrapper), P = sample(parts);
   const H = maxOf(P, (p) => p[1]);
   const minZ = minOf(P, (p) => p[2]), maxZ = maxOf(P, (p) => p[2]), L = maxZ - minZ, cz = (minZ + maxZ) / 2;
@@ -205,7 +211,8 @@ export function rigQuadruped(wrapper, opts = {}) {
   const neckZ = minZ + L * (opts.neck ?? 0.28), tailZ = maxZ - L * (opts.tail ?? 0.13);
   defs.push(["head", "body", 0, belly + 0.25 * H, neckZ], ["tail", "body", 0, belly + 0.2 * H, tailZ]);
   const B = makeBones(defs);
-  skin(wrapper, parts, B, (v) => {
+  await pause();
+  await skin(wrapper, parts, B, (v) => {
     if (v.y < belly + 0.04 * H) {
       const n = (v.z < cz ? "F" : "B") + (v.x < 0 ? "L" : "R");
       const toBody = smooth(belly - 0.12 * H, belly + 0.04 * H, v.y);

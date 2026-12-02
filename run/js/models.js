@@ -22,13 +22,13 @@ export function progress(files) {
 }
 
 // Phones can't hold these textures at full size (4096 px maps need ~1.3 GB of graphics memory in total),
-// so on phones each texture is redrawn at 1024 px as it loads. The files themselves are untouched,
-// and computers still get the full-resolution textures.
+// so phones load copies made with 1024 px textures (dustbound/mobile/). Computers get full resolution.
+// Anything still bigger than the limit is shrunk as it loads.
 export const MOBILE = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 820;
 const MAX_TEX = MOBILE ? 1024 : 8192;
 const TEX_KEYS = ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "bumpMap"];
-function fitTextures(root) {
-  const done = new Set();
+async function fitTextures(root) {
+  const done = new Set(), jobs = [];
   root.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of [].concat(o.material)) for (const k of TEX_KEYS) {
@@ -36,13 +36,34 @@ function fitTextures(root) {
       done.add(t);
       const img = t.image, w = img.width, h = img.height;
       if (Math.max(w, h) <= MAX_TEX) continue;
-      const f = MAX_TEX / Math.max(w, h), c = document.createElement("canvas");
-      c.width = Math.round(w * f); c.height = Math.round(h * f);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      img.close?.();                                   // free the full-size copy
-      t.image = c; t.needsUpdate = true;
+      const f = MAX_TEX / Math.max(w, h), W = Math.round(w * f), H = Math.round(h * f);
+      jobs.push((async () => {
+        let small = null;
+        try { small = await createImageBitmap(img, { resizeWidth: W, resizeHeight: H, resizeQuality: "high" }); } catch {}
+        if (!small || small.width !== W) {                // older browsers: shrink on a canvas instead
+          small?.close?.(); small = document.createElement("canvas"); small.width = W; small.height = H;
+          small.getContext("2d").drawImage(img, 0, 0, W, H);
+        }
+        img.close?.();                                   // free the full-size copy
+        t.image = small; t.needsUpdate = true;
+      })());
     }
   });
+  await Promise.all(jobs);
+}
+// Let the screen draw a frame between the heavy steps of setting up a model, so loading never freezes it.
+const breathe = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+// Before a model is shown, get the graphics card ready for it a little at a time (its shaders, then
+// one texture per frame), so it doesn't all happen in the frame where the model first appears.
+let R = null;
+export function setRenderer(renderer, camera, scene) { R = { renderer, camera, scene }; }
+async function prepare(obj) {
+  if (!R) return;
+  try { await (R.renderer.compileAsync ? R.renderer.compileAsync(obj, R.camera, R.scene) : R.renderer.compile(obj, R.camera, R.scene)); } catch {}
+  await breathe();
+  const tex = new Set();
+  obj.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of TEX_KEYS) if (m[k]) tex.add(m[k]); });
+  for (const t of tex) { R.renderer.initTexture(t); await breathe(); }
 }
 // On phones, load one model at a time so only one full-size texture is in memory at once.
 let queue = Promise.resolve();
@@ -82,22 +103,26 @@ function normalize(scene, spec) {
 export function loadModel(key) {
   if (cache.has(key)) return cache.get(key).then((m) => SkeletonUtils.clone(m));
   const spec = MODELS[key];
-  if (!cache.has(key)) cache.set(key, gate(() => new Promise((res, rej) => loader.load(BASE + spec.file, (g) => {
-    fitTextures(g.scene);
-    const m = normalize(g.scene, spec);
-    // give the frozen model a skeleton so its legs (and arms) can move
-    if (spec.rig === "human") rigHumanoid(m);
-    else if (spec.rig === "quad") rigQuadruped(m, spec);
-    res(m);
+  if (!cache.has(key)) cache.set(key, gate(() => new Promise((res, rej) => loader.load(BASE + (MOBILE ? "mobile/" : "") + spec.file, async (g) => {
+    try {
+      await fitTextures(g.scene); await breathe();
+      const m = normalize(g.scene, spec); await breathe();
+      // give the frozen model a skeleton so its legs (and arms) can move
+      if (spec.rig === "human") await rigHumanoid(m);
+      else if (spec.rig === "quad") await rigQuadruped(m, spec);
+      await breathe(); await prepare(m);
+      res(m);
+    } catch (e) { rej(e); }
   }, track(spec.file), rej))));
   return cache.get(key).then((m) => SkeletonUtils.clone(m));
 }
 
 // Whole scenes (level pieces) load as-is.
 export function loadScene(file) {
-  if (!cache.has(file)) cache.set(file, gate(() => new Promise((res, rej) => loader.load(BASE + file, (g) => {
-    fitTextures(g.scene);
+  if (!cache.has(file)) cache.set(file, gate(() => new Promise((res, rej) => loader.load(BASE + file, async (g) => {
+    await fitTextures(g.scene); await breathe();
     g.scene.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; } });
+    await prepare(g.scene);
     res(g.scene);
   }, track(file), rej))));
   return cache.get(file);

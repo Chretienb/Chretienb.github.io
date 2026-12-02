@@ -677,12 +677,15 @@
     const c = navigator.connection;
     if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;
     const three = "https://cdn.jsdelivr.net/npm/three@0.160.0/";
+    // phones use smaller copies of the models (the same 1024 px textures they would show anyway)
+    const phone = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 820;
+    const m = (k) => `assets/models/dustbound/${phone ? "mobile/" : ""}${k}.glb`;
     const files = [
-      three + "build/three.module.js", three + "examples/jsm/loaders/GLTFLoader.js",
+      three + "build/three.module.js", three + "examples/jsm/loaders/GLTFLoader.js", three + "examples/jsm/loaders/DRACOLoader.js",
       three + "examples/jsm/utils/SkeletonUtils.js", three + "examples/jsm/utils/BufferGeometryUtils.js",
-      "assets/models/dustbound/lowveld.glb", "assets/models/dustbound/runner.glb", "assets/models/runner.glb",
+      "assets/models/dustbound/lowveld.glb", m("runner"), "assets/models/runner.glb",
       // then the animals, so encounters are ready too
-      ...["lion", "hyena", "elephant", "buffalo", "zebra", "warthog"].map((k) => `assets/models/dustbound/${k}.glb`),
+      ...["lion", "hyena", "elephant", "buffalo", "zebra", "warthog"].map(m),
     ];
     const go = () => files.reduce((p, u) => p.then(() => fetch(u, { priority: "low" }).then((r) => r.blob()).catch(() => {})), Promise.resolve());
     const later = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go) : go()), 3000);
