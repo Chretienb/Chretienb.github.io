@@ -51,10 +51,9 @@ const dust = createDust(scene);
 // Your Lowveld road loads first; the Run button waits for it, so you always run on your road.
 const playBtn = document.getElementById("playBtn");
 playBtn.disabled = true; playBtn.textContent = "Loading…";
-const world = createWorld(scene, "lowveld", () => {
-  sections.forEach((s) => (s.group.visible = false));
-  playBtn.disabled = false; playBtn.textContent = "Run";
-});
+const world = createWorld(scene, "lowveld", () => sections.forEach((s) => (s.group.visible = false)));
+// Play unlocks only when both your road and your runner are ready, so nobody ever sees a stand-in
+setInterval(() => { const ok = world.ready && runner.ready; if (playBtn.disabled === ok) { playBtn.disabled = !ok; playBtn.textContent = ok ? "Play" : "Loading…"; } }, 250);
 // Runner choice (your two Dustbound runners); the animated stand-in shows until the model loads.
 const pickRunner = () => { try { return localStorage.getItem("lowveld-runner") || "runner"; } catch { return "runner"; } };
 let runner = createRunner("../assets/models/runner.glb", pickRunner());
@@ -64,7 +63,8 @@ function showRunner(key) {
   const i = Math.max(0, RUNNERS.findIndex((r) => r.key === key));
   document.getElementById("whoName").textContent = RUNNERS[i].name;
   document.getElementById("whoTag").textContent = RUNNERS[i].tag;
-  document.querySelectorAll(".dots i").forEach((d, j) => d.classList.toggle("on", j === i));
+  document.querySelectorAll("#seg button").forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-selected", j === i); });
+  document.getElementById("seg").classList.toggle("right", i === 1);
 }
 function setRunner(key) {
   try { localStorage.setItem("lowveld-runner", key); } catch {}
@@ -158,9 +158,9 @@ canvas.addEventListener("touchend", (e) => {
   if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { jump(); return; }
   if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); else if (dy < 0) jump(); else slide();
 }, { passive: true });
-function toggleMute() { setMuted(!isMuted()); $("muteBtn").textContent = isMuted() ? "Sound off" : "Sound on"; }
-$("playBtn").onclick = () => { if (world.ready) start(); };
-document.querySelectorAll("[data-step]").forEach((b) => (b.onclick = () => stepRunner(+b.dataset.step)));
+function toggleMute() { setMuted(!isMuted()); $("muteBtn").classList.toggle("muted", isMuted()); $("muteBtn").setAttribute("aria-label", isMuted() ? "Turn sound on" : "Mute sound"); }
+$("playBtn").onclick = () => { if (world.ready && runner.ready) start(); };
+document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { if (b.dataset.key !== pickRunner()) { setRunner(b.dataset.key); play("jump"); } }));
 { // swipe left/right on the start screen to switch runner
   let sx = 0; const el = $("start");
   el.addEventListener("touchstart", (e) => { sx = e.changedTouches[0].clientX; }, { passive: true });

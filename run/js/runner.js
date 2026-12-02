@@ -29,8 +29,9 @@ export function createRunner(url, modelKey) {
   const legs = [-0.15, 0.15].map((x) => { const p = new THREE.Group(); p.position.set(x, 0.78, 0); const l = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.75, 0.2), C.pants); l.position.y = -0.38; p.add(l); stand.add(p); return p; });
   stand.add(torso, head); stand.traverse((m) => m.isMesh && (m.castShadow = true));
   root.add(stand);
+  if (modelKey) stand.visible = false;           // with your model, show nothing until it has loaded
 
-  const api = { root, model: null, mixer: null, run: null, idle: null };
+  const api = { root, model: null, mixer: null, run: null, idle: null, ready: !modelKey };
   let t = 0;
 
   new GLTFLoader().load(url, (gltf) => {
@@ -91,7 +92,7 @@ export function createRunner(url, modelKey) {
     api.run = mixer.clipAction(clip("run")); api.idle = mixer.clipAction(clip("idle"));
     api.idle.play(); api.run.play(); api.run.setEffectiveWeight(0);
     api.mixer = mixer; api.model = model;
-    root.add(model); stand.visible = false; if (custom) model.visible = false;
+    root.add(model); stand.visible = false; if (modelKey) model.visible = false;   // the mocap figure only drives your runner; it is never shown
     xrest = captureRest(model, root);                 // its rest pose, before the animation moves it
     linkMocap();
   });
@@ -101,9 +102,9 @@ export function createRunner(url, modelKey) {
   // once both your runner and the mocap figure are loaded, connect them
   const linkMocap = () => { if (custom && xrest && !mocap) mocap = createMocapRetarget(custom, xrest, root); };
   if (modelKey) loadModel(modelKey).then((m) => {
-    custom = m; root.add(m); stride = humanAnimator(m); linkMocap();
+    custom = m; root.add(m); stride = humanAnimator(m); linkMocap(); api.ready = true;
     stand.visible = false; if (api.model) api.model.visible = false;
-  }).catch(() => {});
+  }).catch(() => { stand.visible = true; api.ready = true; });   // if your model can't load, fall back to the stand-in
   const updateCustom = (dt, s) => {
     ct += dt * (s.running && !s.dead ? 9 + s.speed * 0.25 : 2);
     const run = s.running && !s.dead && s.y === 0 ? 1 : 0;
