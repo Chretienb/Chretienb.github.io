@@ -268,7 +268,7 @@
   .stage { position: sticky; top: 0; height: 100vh; height: 100svh; }
   .intro .nav { position: absolute; z-index: 5; top: 18px; left: 0; right: 0; }
   .intro .nav-links { margin: 0 auto; }
-  .bf { position: absolute; left: 50%; bottom: calc(3vh + 74px); width: 100%; height: clamp(320px, calc(100vh - 400px), 540px);
+  .bf { position: absolute; left: 50%; bottom: calc(3vh + 88px); width: 100%; height: clamp(320px, calc(100vh - 400px), 540px);
         transform: translateX(-50%) scale(var(--s, 1)); transform-origin: 50% 100%; will-change: transform; }
   .bf-back { position: absolute; inset: 0; background: #069BE5; border-radius: 90px 70px 60px 60px; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
   .bf-tab { position: absolute; left: 0; top: -60px; width: 282px; height: 150px; fill: #069BE5; display: block; }
@@ -310,7 +310,7 @@
   @media (max-width: 920px) {
     .intro .nav-links { display: none; }
     .intro .nav { justify-content: space-between; }
-    .bf { height: clamp(290px, 34svh, 320px); bottom: calc(4svh + 70px); }
+    .bf { height: clamp(290px, 34svh, 320px); bottom: calc(4svh + 86px); }
     .bf-front { padding: 18px 22px 24px !important; }
     .bf-front h1 { font-size: 29px !important; margin-bottom: 8px; }
     .bf-front p { font-size: 15px !important; margin-bottom: 16px !important; }
@@ -427,15 +427,19 @@
 
   .bf-front .btn { flex-shrink: 0; }
   /* ---------- the game, under the folder ---------- */
-  .game-link { position: absolute; z-index: 4; left: 50%; bottom: 3vh; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
-               padding: 8px 10px 8px 8px; border-radius: 22px; background: rgba(22,22,22,.85); border: 1px solid rgba(255,255,255,.1);
-               box-shadow: 0 12px 30px rgba(0,0,0,.35); backdrop-filter: blur(10px); white-space: nowrap; transition: transform .3s cubic-bezier(.3,1.4,.5,1), border-color .2s; }
-  .game-link:hover { transform: translateX(-50%) translateY(-3px); border-color: rgba(242,169,74,.6); }
-  .game-link img { flex: none; width: 46px; height: 46px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
-  .game-link b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -.01em; background: linear-gradient(180deg, #FFEBC0, #F2A94A); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .game-link small { display: block; font-size: 12.5px; color: var(--muted); }
-  .game-link i { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, #FF9A48, #E4572E); margin-left: 4px; }
-  .game-link i svg { width: 15px; height: 15px; fill: #fff; margin-left: 2px; }
+  .game-link { position: absolute; z-index: 4; left: 0; right: 0; bottom: 3vh; margin: 0 auto; width: max-content; max-width: calc(100% - 8px);
+               display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 10px; border-radius: 20px;
+               background: rgba(28,28,30,.78); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+               border: .5px solid rgba(255,255,255,.12); box-shadow: 0 10px 30px rgba(0,0,0,.35); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+  .game-link:hover { transform: translateY(-2px); }
+  .game-link:active { transform: scale(.98); }
+  .game-link img { flex: none; width: 48px; height: 48px; border-radius: 11px; box-shadow: 0 0 0 .5px rgba(255,255,255,.12); }
+  .game-link .meta { min-width: 0; padding-right: 6px; }
+  .game-link b { display: block; font: 600 16px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", Outfit, sans-serif; color: #fff; letter-spacing: -.01em; }
+  .game-link small { display: block; font: 400 13px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", Outfit, sans-serif; color: rgba(235,235,245,.6); }
+  .game-link .get { flex: none; height: 30px; padding: 0 18px; border-radius: 999px; display: grid; place-items: center; background: rgba(120,120,128,.32);
+                    color: #FF7A50; font: 700 14px -apple-system, BlinkMacSystemFont, "SF Pro Text", Outfit, sans-serif; letter-spacing: .01em; }
+  .game-link:hover .get { background: #D2502E; color: #fff; }
   @media (max-width: 920px) { .game-link { bottom: 4svh; } }
   @media (max-width: 920px) {
     .page { margin: 0; border-radius: 0; padding: 0 16px 32px; }
@@ -517,9 +521,9 @@
         </div>
       </div>
       <a class="game-link" href="run/" aria-label="Play Dustbound, my 3D game">
-        <img src="assets/brand/dustbound-icon.png" alt="" width="46" height="46">
-        <span><b>Dustbound</b><small>Play my 3D game</small></span>
-        <i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></i>
+        <img src="assets/brand/dustbound-icon.png" alt="" width="48" height="48">
+        <span class="meta"><b>Dustbound</b><small>Play my 3D game</small></span>
+        <span class="get" aria-hidden="true">PLAY</span>
       </a>
       <div class="hint" aria-hidden="true">Scroll<i></i></div>
     </div>
@@ -536,7 +540,7 @@
   </section>
 
 
-  <footer class="home-foot"><a href="projects.html">Projects</a><a href="about.html">About me</a><a href="run/">Play Lowveld Run</a><span>© <span id="year">2026</span> Chretien Banza · Utah</span></footer>
+  <footer class="home-foot"><a href="projects.html">Projects</a><a href="about.html">About me</a><a href="run/">Play Dustbound</a><span>© <span id="year">2026</span> Chretien Banza · Utah</span></footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
