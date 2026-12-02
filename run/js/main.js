@@ -50,10 +50,17 @@ const level = createLevel(scene);
 const dust = createDust(scene);
 // Your Lowveld road loads first; the Run button waits for it, so you always run on your road.
 const playBtn = document.getElementById("playBtn");
-playBtn.disabled = true; playBtn.textContent = "Loading…";
+playBtn.disabled = true;
 const world = createWorld(scene, "lowveld", () => sections.forEach((s) => (s.group.visible = false)));
 // Play unlocks only when both your road and your runner are ready, so nobody ever sees a stand-in
-setInterval(() => { const ok = world.ready && runner.ready; if (playBtn.disabled === ok) { playBtn.disabled = !ok; playBtn.textContent = ok ? "Play" : "Loading…"; } }, 250);
+let loadPct = 0;
+const playBar = document.getElementById("playBar"), playLbl = document.getElementById("playLbl");
+setInterval(() => {
+  const ok = world.ready && runner.ready;
+  playBtn.disabled = !ok;
+  playLbl.textContent = ok ? "Play" : `Loading ${loadPct}%`;
+  playBar.style.width = loadPct + "%";
+}, 200);
 // Runner choice (your two Dustbound runners); the animated stand-in shows until the model loads.
 const pickRunner = () => { try { return localStorage.getItem("lowveld-runner") || "runner"; } catch { return "runner"; } };
 let runner = createRunner("../assets/models/runner.glb", pickRunner());
@@ -72,9 +79,8 @@ function setRunner(key) {
   showRunner(key);
 }
 const stepRunner = (d) => { const i = RUNNERS.findIndex((r) => r.key === pickRunner()); setRunner(RUNNERS[(i + d + RUNNERS.length) % RUNNERS.length].key); play("jump"); };
-const loadingEl = document.getElementById("loading");
-manager.onProgress = (url, done, total) => { loadingEl.textContent = `Loading the savanna… ${Math.round((done / total) * 100)}%`; };
-manager.onLoad = () => { loadingEl.textContent = "Ready"; setTimeout(() => (loadingEl.style.visibility = "hidden"), 800); };
+manager.onProgress = (url, done, total) => { loadPct = Math.max(loadPct, Math.min(99, Math.round((done / total) * 100))); };
+manager.onLoad = () => { loadPct = 100; };
 const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
 shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.02; scene.add(shadowBlob);
 
@@ -188,7 +194,8 @@ function frame(now) {
       S.countShown = n;
       $("count").innerHTML = `<span class="${n === 3 ? "go-word" : ""}">${labels[n]}</span>`;
       play(n === 3 ? "go" : "tick");
-      if (n === 3) { S.running = true; S.mode = "play"; }
+      $("tip").classList.add("show");
+      if (n === 3) { S.running = true; S.mode = "play"; setTimeout(() => $("tip").classList.remove("show"), 1600); }
     }
   }
 
@@ -268,4 +275,4 @@ addEventListener("resize", resize); resize();
 requestAnimationFrame(frame);
 
 // for quick checks from the console
-window.__game = { S, director, level, start, scene, camera, renderer, get runner() { return runner; } };
+window.__game = { S, director, level, start, scene, camera, renderer, world, get runner() { return runner; } };

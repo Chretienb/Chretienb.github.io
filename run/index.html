@@ -116,6 +116,22 @@
   .plain { width: 100%; height: 50px; margin-top: 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 17px; font-weight: 500; cursor: pointer; }
   .plain:active { transform: scale(.97); }
   .home { display: block; margin-top: 14px; font-size: 14px; color: var(--label2); }
+
+  /* compact sheet: picker, Play (with load progress), one row of hints */
+  .onb .sheet { padding: 14px 14px 12px; border-radius: 28px; }
+  .onb .play { position: relative; overflow: hidden; margin-top: 12px; }
+  .play .bar { position: absolute; inset: 0; width: 0; background: rgba(255,255,255,.18); transition: width .35s ease; }
+  .play:not(:disabled) .bar { display: none; }
+  .play .lbl { position: relative; }
+  .play:disabled { background: #48484A; box-shadow: none; color: rgba(255,255,255,.85); }
+  .hints { display: flex; justify-content: space-between; gap: 6px; margin-top: 12px; padding: 0 2px; }
+  .hints span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: var(--label2); white-space: nowrap; }
+  .hints svg { width: 15px; height: 15px; color: var(--label); }
+  .hints .warn svg { color: var(--red); }
+  .tip { position: fixed; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 28px)); transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  .tip.show { opacity: 1; }
+  .best { display: inline-block; margin-top: 10px; padding: 5px 12px; border-radius: 999px; font-size: 13px; color: var(--label2); }
+  .best b { color: var(--label); font-weight: 600; }
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes up { from { opacity: 0; transform: translateY(40px); } }
   @media (min-width: 900px) { .onb { padding-bottom: 28px; } }
@@ -136,28 +152,20 @@
 <div class="onb" id="start">
   <div class="brand">
     <img src="../assets/brand/dustbound-logo.png" alt="Dustbound" width="2066" height="246">
-    <p>A run across the South African Lowveld</p>
+    <span id="bestTop" hidden>0</span>
   </div>
   <div class="sheet glass">
-    <div class="grabber"></div>
     <div class="seg" id="seg" role="tablist" aria-label="Choose your runner">
       <i class="thumb"></i>
       <button role="tab" data-key="runner">Sipho</button>
       <button role="tab" data-key="runnerFemale">Zanele</button>
     </div>
-    <div class="who" id="whoTag">Orange jacket · cargo pants</div>
-    <span id="whoName" hidden>Sipho</span>
-    <button class="play" id="playBtn">Play</button>
-    <div class="list">
-      <div class="row"><span class="tile t-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7 3 12l5 5M16 7l5 5-5 5"/></svg></span>Swipe left or right to change lanes</div>
-      <div class="row"><span class="tile t-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>Swipe up to jump the logs</div>
-      <div class="row"><span class="tile t-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span>Swipe down to slide under branches</div>
-      <div class="row"><span class="tile t-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>Red lane means an animal is coming</div>
-    </div>
-    <div class="foot"><span class="loading" id="loading">Loading the savanna…</span><span>Best <b class="num" id="bestTop">0</b></span></div>
+    <span id="whoName" hidden>Sipho</span><span id="whoTag" hidden></span>
+    <button class="play" id="playBtn" disabled><span class="bar" id="playBar"></span><span class="lbl" id="playLbl">Loading…</span></button>
   </div>
 </div>
 <div class="count num" id="count" aria-live="assertive"></div>
+<div class="tip" id="tip">Swipe to change lanes · up to jump · down to slide</div>
 
 <div class="overlay hidden" id="paused">
   <div class="sheet glass"><div class="grabber"></div><h2>Paused</h2><p>Catch your breath.</p><button class="play" id="resumeBtn">Resume</button><a class="home" href="../index.html">Back to the portfolio</a></div>

@@ -672,5 +672,23 @@
   addEventListener("load", () => { measure(); if (lenis) lenis.resize(); frame(lenis ? lenis.scroll : scrollY); });
   measure(); frame(scrollY);
 </script>
+<script>
+  // Get the game ready in the background: a few seconds after this page opens, quietly download
+  // the 3D engine, the road and the runner, so Dustbound starts almost instantly when someone taps it.
+  // Skipped when the visitor has asked to save data (Low Data Mode / data saver).
+  (function () {
+    const c = navigator.connection;
+    if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;
+    const three = "https://cdn.jsdelivr.net/npm/three@0.160.0/";
+    const files = [
+      three + "build/three.module.js", three + "examples/jsm/loaders/GLTFLoader.js",
+      three + "examples/jsm/utils/SkeletonUtils.js", three + "examples/jsm/utils/BufferGeometryUtils.js",
+      "assets/models/dustbound/lowveld.glb", "assets/models/dustbound/runner.glb", "assets/models/runner.glb",
+    ];
+    const go = () => files.reduce((p, u) => p.then(() => fetch(u, { priority: "low" }).then((r) => r.blob()).catch(() => {})), Promise.resolve());
+    const later = () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(go) : go()), 3000);
+    if (document.readyState === "complete") later(); else addEventListener("load", later);
+  })();
+</script>
 </body>
 </html>
