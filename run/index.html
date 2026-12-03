@@ -41,17 +41,12 @@
   .glass { background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); border: .5px solid rgba(255,255,255,.16); }
   .num { font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 
-  /* ---------- 2 players ---------- */
+  /* ---------- online race ---------- */
   .onb #seg { margin-top: 8px; }
-  body.two #seg { display: none; }
   .hint2 { display: none; margin: 10px 4px 2px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--label2); }
-  body.two .hint2 { display: block; }
-  body.pills .score { visibility: hidden; }
-  #modeSeg { grid-template-columns: repeat(3, 1fr); }
-  #modeSeg .thumb { width: calc(33.333% - 1.33px); transform: translateX(calc(100% * var(--i, 0))); }
   body.online .hint2 { display: block; }
   body.guest #seg { display: none; }
-  body.online.pills #pauseBtn { visibility: hidden; }
+  body.pills .score, body.online.pills #pauseBtn { visibility: hidden; }
   .pscore { position: fixed; transform: translateX(-50%); display: none; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; pointer-events: none; z-index: 2; transition: opacity .3s; }
   body.pills .pscore { display: flex; }
   .pscore .who { font-size: 13px; font-weight: 600; color: var(--label2); }
@@ -61,10 +56,6 @@
   .pscore em { font-style: normal; }
   .pscore.out { opacity: .55; }
   .pscore.out .who::after { content: " · out"; color: var(--red); }
-  .split { position: fixed; display: none; background: rgba(0,0,0,.55); pointer-events: none; z-index: 1; }
-  body.split-on .split { display: block; }
-  body.wide .split { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
-  body:not(.wide) .split { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; }
 
   /* ---------- power-up timer ---------- */
   .power { position: fixed; left: 50%; bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px)); transform: translate(-50%, 20px) scale(.92); opacity: 0;
@@ -194,7 +185,6 @@
     <div class="seg" id="modeSeg" role="tablist" aria-label="Players">
       <i class="thumb"></i>
       <button role="tab" data-n="1">1 Player</button>
-      <button role="tab" data-n="2">2 Players</button>
       <button role="tab" data-n="online">Online</button>
     </div>
     <div class="seg" id="seg" role="tablist" aria-label="Choose your runner">
