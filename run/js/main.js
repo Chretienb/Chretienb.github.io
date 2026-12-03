@@ -11,6 +11,7 @@ import { initAudio, play, setMuted, isMuted, startMusic, stopMusic } from "./aud
 import { createWorld } from "./world.js";
 import { manager, preload, ready, progress, MODELS, setRenderer } from "./models.js";
 import { POWERS, powerIcon } from "./components/power.js";
+import { hostRace, joinRace, raceLink, codeFromLink } from "./net.js";
 
 // ---------- renderer, scene, light ----------
 const canvas = document.getElementById("c");
@@ -105,10 +106,14 @@ setInterval(() => {
   if (warmed) for (const k of ANIMAL_KEYS) if (ready(k) && !warmedAnimals.has(k)) { warmAnimal(k); break; }
   const ok = base && warmed;
   loadPct = Math.max(loadPct, Math.min(99, progress(["lowveld.glb", ...need.map((r) => MODELS[r.key]?.file || "runner.glb")])));
-  playBtn.disabled = !ok;
+  const online = S.online ? onlineButton() : null;
+  playBtn.disabled = !ok || (online && online.wait);
   const pct = ok ? 100 : Math.min(base ? 99 : 96, loadPct);
-  playLbl.textContent = ok ? "Play" : `Loading ${pct}%`;
+  playLbl.textContent = ok ? (online ? online.label : "Play") : `Loading ${pct}%`;
   playBar.style.width = pct + "%";
+  if (S.online) $("hint2").textContent = onlineHint();
+  // online: tell the other phone once this one has loaded, so the race only starts when both are ready
+  if (S.online && O.connected && ok && NET.readySent !== runners[0].key) { NET.readySent = runners[0].key; NET.link.send({ t: "ready" }); }
 }, 200);
 
 function showRunner(key) {
@@ -134,7 +139,7 @@ const glows = [-1, 0, 1].map((l) => { const m = new THREE.Mesh(new THREE.PlaneGe
 
 // ---------- state ----------
 // S: the shared race (road, speed, animals). P: each player's own runner state.
-const S = { mode: "show", cineT: 0, running: false, paused: false, over: false, overT: 0, speed: 15, phase: "rows", phaseT: 0, countShown: -1, two: false };
+const S = { mode: "show", cineT: 0, running: false, paused: false, over: false, overT: 0, speed: 15, phase: "rows", phaseT: 0, countShown: -1, two: false, online: false };
 const newPlayer = () => ({ lane: 0, x: 0, y: 0, vy: 0, slide: 0, dead: false, deadT: 0, z: 0, dist: 0, coins: 0, power: null, powerT: 0, grace: 0, flyK: 0, dashK: 0, shake: 0 });
 const P = [newPlayer(), newPlayer()];
 const players = () => (S.two ? P : [P[0]]);
@@ -186,6 +191,7 @@ function layoutHud() {
   document.body.classList.toggle("wide", wide());
   for (let i = 0; i < 2; i++) {
     const s = pw[i].el.style, q = ps[i].el.style;
+    if (S.online) { s.left = s.bottom = ""; q.left = (i ? 70 : 30) + "%"; q.top = "62px"; continue; }
     if (!S.two) { s.left = s.bottom = ""; continue; }
     const r = half(i);
     s.left = r.x + r.w / 2 + "px"; s.bottom = innerHeight - (r.y + r.h) + 16 + "px";
@@ -196,21 +202,107 @@ function layoutHud() {
     ? (wide() ? `Left side steers ${nameOf(runners[0].key)} · right side steers ${nameOf(otherKey(runners[0].key))}` : `Top half steers ${nameOf(runners[0].key)} · bottom half steers ${nameOf(otherKey(runners[0].key))}`)
     : `${nameOf(runners[0].key)}: W A S D · ${nameOf(otherKey(runners[0].key))}: arrow keys`;
 }
-function setTwo(on) {
+function setMode(m) {
+  S.online = m === "online";
+  if (S.online) { S.two = false; if (runners[1]) runners[1].root.visible = false; }
+  setTwo(m === "2", S.online);
+  document.querySelectorAll("#modeSeg button").forEach((b) => { const on = b.dataset.n === m; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+  $("modeSeg").style.setProperty("--i", ["1", "2", "online"].indexOf(m));
+  document.body.classList.toggle("online", S.online);
+}
+function setTwo(on, keepOnline) {
   S.two = on;
-  try { localStorage.setItem("lowveld-players", on ? "2" : "1"); } catch {}
+  if (!keepOnline) S.online = false;
+  if (!keepOnline || on) try { localStorage.setItem("lowveld-players", on ? "2" : "1"); } catch {}
   if (on && !runners[1]) { loadPct = 0; runners[1] = makeRunner(otherKey(runners[0].key)); }
   if (runners[1]) runners[1].root.visible = on;
-  document.querySelectorAll("#modeSeg button").forEach((b, j) => { b.classList.toggle("on", j === (on ? 1 : 0)); b.setAttribute("aria-selected", j === (on ? 1 : 0)); });
-  $("modeSeg").classList.toggle("right", on);
   $("tip").textContent = on ? "" : "Swipe to change lanes · up to jump · down to slide";
   if (S.mode === "show") placeForMenu();
   layoutHud();
 }
 function placeForMenu() {
   // facing the menu camera, +x is on screen-left: player 1 stands left, as in the race
-  Object.assign(P[0], newPlayer(), S.two ? { x: 0.8, lane: -1 } : {});
+  Object.assign(P[0], newPlayer(), S.two || (S.online && O.connected) ? { x: 0.8, lane: -1 } : {});
   Object.assign(P[1], newPlayer(), { x: -0.8, lane: 1 });
+}
+
+// ---------- online race (each player on their own phone) ----------
+// O: the friend's runner, as their phone reports it. It shows here as a see-through "ghost".
+const O = { connected: false, ready: false, key: null, x: 0, y: 0, slide: 0, fly: false, dead: false, deadT: 0, dist: 0, score: 0, coins: 0, tx: 0, ty: 0 };
+const NET = { role: null, state: "idle", link: null, err: "", code: codeFromLink(), sentAt: 0 };
+let ghost = null;
+function setGhost(key) {
+  if (ghost && ghost.key === key) return;
+  if (ghost) scene.remove(ghost.root);
+  ghost = makeRunner(key); ghost.root.visible = false; ghost.ghosted = false;
+}
+function ghostify(r) {                                        // see-through, no shadow: you can't bump into your friend
+  r.ghosted = true;
+  r.root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false;
+    o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.45; c.depthWrite = false; return c; });
+    if (o.material.length === 1) o.material = o.material[0]; });
+}
+const oppName = () => nameOf(O.key || otherKey(runners[0].key));
+const handlers = {
+  onOpen() { O.connected = true; NET.state = "connected"; NET.link.send({ t: "hello", key: runners[0].key }); if (S.mode === "show") placeForMenu(); },
+  onData(m) {
+    if (!m || typeof m !== "object") return;
+    if (m.t === "hello" && typeof m.key === "string" && RUNNERS.some((r) => r.key === m.key)) {
+      if (NET.role === "guest" && m.key === runners[0].key) { setRunner(otherKey(m.key)); NET.link.send({ t: "hello", key: runners[0].key }); }
+      if (O.key !== m.key) O.ready = false;
+      O.key = m.key; setGhost(m.key); if (S.mode === "show") placeForMenu();
+    } else if (m.t === "start") { if (S.mode === "show") start(); else if (S.over) quickRestart(); }
+    else if (m.t === "again") { if (S.over) quickRestart(); }
+    else if (m.t === "ready") O.ready = true;
+    else if (m.t === "full") { NET.state = "error"; NET.err = "That race already has two runners"; }
+    else if (m.t === "s") {
+      O.tx = +m.x || 0; O.ty = +m.y || 0; O.slide = +m.sl || 0; O.fly = !!m.f; O.dist = +m.di || 0; O.score = +m.sc || 0; O.coins = +m.c || 0;
+      if (m.d && !O.dead) { O.dead = true; O.deadT = 0; } else if (!m.d) O.dead = false;
+    }
+  },
+  onClose() {
+    if (!O.connected && NET.state !== "connected") return;
+    O.connected = false; NET.state = "left"; if (ghost) ghost.root.visible = false;
+    cue.textContent = `${oppName()} left the race`; cue.classList.add("show"); cueTimer = 3;
+  },
+  onError(t) { if (NET.state !== "connected") { NET.state = "error"; NET.err = t; } },
+};
+function onlineButton() {
+  if (NET.role === "guest") return NET.state === "connected" ? { label: `Waiting for ${oppName()}…`, wait: true } : NET.state === "joining" ? { label: "Joining…", wait: true } : { label: "Join race", wait: false };
+  if (NET.state === "connected") return O.ready ? { label: "Start race", wait: false } : { label: `${oppName()} is loading…`, wait: true };
+  if (NET.state === "opening") return { label: "Getting a link…", wait: true };
+  if (NET.state === "waiting") return { label: "Send the link again", wait: false };
+  return { label: "Invite a friend", wait: false };
+}
+function onlineHint() {
+  if (NET.state === "error") return NET.err || "Couldn't connect. Check your connection and try again.";
+  if (NET.state === "left") return "Your friend left. Invite someone new.";
+  if (NET.state === "connected") return NET.role === "host" ? `${oppName()} is here. Start when you're both ready.` : `You're in! ${oppName()} starts the race.`;
+  if (NET.state === "waiting") return "Waiting for your friend to open the link…";
+  if (NET.role === "guest") return "You've been invited to a race. Each of you plays on your own phone.";
+  return "Send a friend a link. You race at the same time, each on your own phone.";
+}
+async function invite() {
+  if (NET.state === "waiting" && NET.link) return shareLink();
+  NET.role = "host"; NET.state = "opening";
+  try { NET.link = await hostRace(handlers); NET.state = "waiting"; shareLink(); }
+  catch { NET.state = "error"; NET.err = "Couldn't make a link. Check your connection and try again."; }
+}
+async function join() {
+  NET.role = "guest"; NET.state = "joining";
+  try { NET.link = await joinRace(NET.code, handlers); }
+  catch { NET.state = "error"; NET.err = "Couldn't connect. Check your connection and try again."; }
+}
+function shareLink() {
+  const url = raceLink(NET.link.code);
+  const told = () => { cue.textContent = "Link copied. Send it to your friend."; cue.classList.add("show"); cueTimer = 3; };
+  if (navigator.share) navigator.share({ title: "Dustbound", text: "Race me in Dustbound!", url }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(url).then(told, () => {});
+}
+function onlinePlay() {
+  if (NET.role === "guest") { if (NET.state !== "connected" && NET.state !== "joining") join(); return; }
+  if (NET.state === "connected") { NET.link.send({ t: "start" }); start(); return; }
+  invite();
 }
 
 function reset(running) {
@@ -219,8 +311,10 @@ function reset(running) {
   Object.assign(S, { running, paused: false, over: false, overT: 0, speed: 15, phase: "rows", phaseT: 0 });
   Object.assign(P[0], newPlayer(), S.two ? { lane: -1, x: laneX(-1) } : {});
   Object.assign(P[1], newPlayer(), { lane: 1, x: laneX(1) });
+  Object.assign(O, { dead: false, deadT: 0, dist: 0, score: 0, coins: 0, x: 0, y: 0, tx: 0, ty: 0 });
   pw.forEach((p) => p.el.classList.remove("show"));
   ["start", "over", "paused"].forEach((id) => $(id).classList.add("hidden"));
+  $("againBtn").hidden = false;
 }
 // From the start screen: the camera swoops behind the runner, then 3 · 2 · 1 · GO!
 function start() { if (S.mode !== "show" && !S.over) return; reset(false); S.mode = "cine"; S.cineT = 0; S.countShown = -1; document.body.classList.remove("menu"); }
@@ -237,6 +331,7 @@ function die(pl) {
 function endGame() {
   S.running = false; S.over = true; S.overT = 0; stopMusic(1.5);
   const scores = players().map(scoreOf), best = Math.max(getBest(), ...scores); setBest(best);
+  if (S.online && O.connected) { overOnline(); $("best").textContent = best; setTimeout(() => S.over && $("over").classList.remove("hidden"), 600); return; }
   if (S.two) {
     const n0 = nameOf(runners[0].key), n1 = nameOf(runners[1].key);
     $("overTitle").textContent = scores[0] === scores[1] ? "It's a tie!" : `${scores[0] > scores[1] ? n0 : n1} wins!`;
@@ -253,7 +348,19 @@ function endGame() {
   $("best").textContent = best;
   setTimeout(() => S.over && $("over").classList.remove("hidden"), 600);
 }
-function togglePause() { if (!S.running) return; S.paused = !S.paused; $("paused").classList.toggle("hidden", !S.paused); if (S.paused) stopMusic(0.3); else startMusic(); }
+// Online result: wait while the friend is still running, then say who won.
+function overOnline() {
+  const me = scoreOf(P[0]), them = O.score, done = O.dead || !O.connected;
+  $("overTitle").textContent = !done ? "You're out" : !O.connected ? "You win!" : me === them ? "It's a tie!" : me > them ? "You win!" : `${oppName()} wins!`;
+  $("overText").textContent = !done ? `${oppName()} is still running…` : !O.connected ? `${oppName()} left the race.` : "Race again?";
+  $("final").textContent = me; $("statA").textContent = "You";
+  $("finalCoins").textContent = them; $("statB").textContent = oppName();
+  $("menuBtn").textContent = "Main Menu";
+  $("againBtn").hidden = !done || !O.connected;
+}
+function togglePause() {
+  if (S.online && O.connected) return;                        // a live race can't pause: your friend is still running
+  if (!S.running) return; S.paused = !S.paused; $("paused").classList.toggle("hidden", !S.paused); if (S.paused) stopMusic(0.3); else startMusic(); }
 
 // ---------- super powers ----------
 function startPower(pl, kind) {
@@ -312,18 +419,19 @@ canvas.addEventListener("touchend", (e) => {
   }
 }, { passive: true });
 function toggleMute() { setMuted(!isMuted()); $("muteBtn").classList.toggle("muted", isMuted()); $("muteBtn").setAttribute("aria-label", isMuted() ? "Turn sound on" : "Mute sound"); }
-$("playBtn").onclick = () => { if (!playBtn.disabled) start(); };
+$("playBtn").onclick = () => { if (playBtn.disabled) return; if (S.online) onlinePlay(); else start(); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => { if (b.dataset.key !== pickRunner()) { setRunner(b.dataset.key); play("jump"); } }));
-document.querySelectorAll("#modeSeg button").forEach((b) => (b.onclick = () => { const on = b.dataset.n === "2"; if (on !== S.two) { setTwo(on); play("jump"); } }));
+document.querySelectorAll("#modeSeg button").forEach((b) => (b.onclick = () => { setMode(b.dataset.n); play("jump"); }));
 { // swipe left/right on the start screen to switch runner (1 player)
   let sx = 0; const el = $("start");
   el.addEventListener("touchstart", (e) => { sx = e.changedTouches[0].clientX; }, { passive: true });
   el.addEventListener("touchend", (e) => { const dx = e.changedTouches[0].clientX - sx; if (!S.two && Math.abs(dx) > 50 && !e.target.closest("button")) stepRunner(dx < 0 ? 1 : -1); }, { passive: true });
 }
-showRunner(pickRunner()); setTwo(pickTwo()); $("bestTop").textContent = getBest(); document.body.classList.add("menu");
-$("againBtn").onclick = quickRestart; $("menuBtn").onclick = toMenu;
+showRunner(pickRunner()); setMode(NET.code ? "online" : pickTwo() ? "2" : "1"); $("bestTop").textContent = getBest(); document.body.classList.add("menu");
+if (NET.code) { NET.role = "guest"; document.body.classList.add("guest"); }   // the invited friend gets whichever runner the host didn't pick
+$("againBtn").onclick = () => { if (S.online && O.connected) NET.link.send({ t: "again" }); quickRestart(); }; $("menuBtn").onclick = toMenu;
 $("pauseBtn").onclick = togglePause; $("resumeBtn").onclick = togglePause; $("muteBtn").onclick = toggleMute;
-document.addEventListener("visibilitychange", () => { if (document.hidden && S.running && !S.paused) togglePause(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && S.running && !S.paused && !(S.online && O.connected)) togglePause(); });
 $("best").textContent = getBest();
 
 // ---------- loop ----------
@@ -412,6 +520,24 @@ function frame(now) {
     if (live && !pl.dead && pl.y === 0 && Math.random() < (pl.power === "dash" ? 0.9 : pl.slide > 0 ? 0.6 : 0.12)) dust.emit(pl.x, 0.1, pl.slide > 0 ? -0.4 : 0.4, pl.slide > 0 ? 0.8 : 0.5);
   }
 
+  // online: your friend's ghost (ahead of or behind you by how much further they've run), and your state to them
+  if (S.online && O.connected) {
+    if (ghost && ghost.ready && !ghost.ghosted) ghostify(ghost);
+    const k = 1 - Math.exp(-dt * 12);
+    O.x += (O.tx - O.x) * k; O.y += (O.ty - O.y) * k; if (O.dead) O.deadT += dt;
+    if (ghost) {
+      const z = S.mode === "show" ? 0 : Math.max(-45, Math.min(14, (P[0].dist - O.dist) * 2));
+      ghost.root.visible = z < 13;
+      ghost.root.position.set(S.mode === "show" ? -0.8 : O.x, O.y, z);
+      ghost.update(dt, { running: S.running && !O.dead, dead: O.dead, deadT: O.deadT, speed: S.speed, y: O.y, slide: O.slide, fly: O.fly, tilt: 0 });
+    }
+    if (S.mode !== "show" && now - NET.sentAt > 80) {
+      NET.sentAt = now;
+      NET.link.send({ t: "s", x: +P[0].x.toFixed(2), y: +P[0].y.toFixed(2), sl: P[0].slide > 0 ? 1 : 0, f: P[0].power === "fly" ? 1 : 0, d: P[0].dead ? 1 : 0, di: +P[0].dist.toFixed(1), sc: scoreOf(P[0]), c: P[0].coins });
+    }
+    if (S.over) overOnline();
+  } else if (ghost) ghost.root.visible = false;
+
   // warning glow pulses; banner times out
   const pulse = 0.26 + Math.sin(now / 110) * 0.1;
   glows.forEach((g) => (g.material.opacity = pulse));
@@ -454,7 +580,12 @@ function frame(now) {
   // scores
   $("score").textContent = scoreOf(P[0]);
   $("coins").textContent = P[0].coins;
-  if (S.two) for (let i = 0; i < 2; i++) {
+  const pills = (S.two && views === 2) || (S.online && O.connected && S.mode !== "show");
+  document.body.classList.toggle("pills", pills);
+  if (S.online && O.connected) {
+    ps[0].who.textContent = "You"; ps[0].score.textContent = scoreOf(P[0]); ps[0].coins.textContent = P[0].coins; ps[0].el.classList.toggle("out", P[0].dead);
+    ps[1].who.textContent = oppName(); ps[1].score.textContent = O.score; ps[1].coins.textContent = O.coins; ps[1].el.classList.toggle("out", O.dead);
+  } else if (S.two) for (let i = 0; i < 2; i++) {
     ps[i].who.textContent = runners[i] ? nameOf(runners[i].key) : "";
     ps[i].score.textContent = scoreOf(P[i]); ps[i].coins.textContent = P[i].coins;
     ps[i].el.classList.toggle("out", P[i].dead);
@@ -487,4 +618,4 @@ addEventListener("resize", resize); resize();
 requestAnimationFrame(frame);
 
 // for quick checks from the console
-window.__game = { S, P, director, level, start, startPower: (k, i = 0) => startPower(P[i], k), die: (i = 0) => die(P[i]), setTwo, scene, camera, renderer, world, get runner() { return runners[0]; }, runners };
+window.__game = { S, P, O, NET, director, level, start, startPower: (k, i = 0) => startPower(P[i], k), die: (i = 0) => die(P[i]), setTwo, scene, camera, renderer, world, get runner() { return runners[0]; }, runners };

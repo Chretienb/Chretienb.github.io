@@ -46,9 +46,14 @@
   body.two #seg { display: none; }
   .hint2 { display: none; margin: 10px 4px 2px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--label2); }
   body.two .hint2 { display: block; }
-  body.two.split-on .score { visibility: hidden; }
+  body.pills .score { visibility: hidden; }
+  #modeSeg { grid-template-columns: repeat(3, 1fr); }
+  #modeSeg .thumb { width: calc(33.333% - 1.33px); transform: translateX(calc(100% * var(--i, 0))); }
+  body.online .hint2 { display: block; }
+  body.guest #seg { display: none; }
+  body.online.pills #pauseBtn { visibility: hidden; }
   .pscore { position: fixed; transform: translateX(-50%); display: none; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; pointer-events: none; z-index: 2; transition: opacity .3s; }
-  body.two.split-on .pscore { display: flex; }
+  body.pills .pscore { display: flex; }
   .pscore .who { font-size: 13px; font-weight: 600; color: var(--label2); }
   .pscore b { font-size: 18px; font-weight: 700; }
   .pscore .cn { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--gold); }
@@ -190,6 +195,7 @@
       <i class="thumb"></i>
       <button role="tab" data-n="1">1 Player</button>
       <button role="tab" data-n="2">2 Players</button>
+      <button role="tab" data-n="online">Online</button>
     </div>
     <div class="seg" id="seg" role="tablist" aria-label="Choose your runner">
       <i class="thumb"></i>
