@@ -185,11 +185,25 @@ function setGhost(key) {
   if (ghost && ghost.key === key) return;
   if (ghost) scene.remove(ghost.root);
   ghost = makeRunner(key); ghost.root.visible = false; ghost.ghosted = false;
+  ghost.root.add(nameTag(nameOf(key)));
 }
-function ghostify(r) {                                        // see-through, no shadow: you can't bump into your friend
+// A label with your friend's name that floats above their head and stays readable far away.
+function nameTag(text) {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 72; const x = c.getContext("2d");
+  x.font = "600 34px -apple-system, system-ui, sans-serif";
+  const w = Math.min(244, x.measureText(text).width + 44);
+  x.fillStyle = "rgba(28,28,30,.78)"; x.beginPath(); x.roundRect((256 - w) / 2, 4, w, 50, 25); x.fill();
+  x.beginPath(); x.moveTo(118, 54); x.lineTo(128, 66); x.lineTo(138, 54); x.fill();          // a little pointer down to them
+  x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 128, 30);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  tag.scale.set(1.7, 0.48, 1); tag.position.y = 2.45; tag.renderOrder = 10;
+  return tag;
+}
+function ghostify(r) {                                        // a little see-through, no shadow: you can't bump into your friend
   r.ghosted = true;
-  r.root.traverse((o) => { if (!o.isMesh) return; o.castShadow = false;
-    o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.45; c.depthWrite = false; return c; });
+  r.root.traverse((o) => { if (!o.isMesh || o.isSprite) return; o.castShadow = false;
+    o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.8; return c; });
     if (o.material.length === 1) o.material = o.material[0]; });
 }
 const oppName = () => nameOf(O.key || otherKey(runner.key));
@@ -438,8 +452,10 @@ function frame(now) {
     const k = 1 - Math.exp(-dt * 12);
     O.x += (O.tx - O.x) * k; O.y += (O.ty - O.y) * k; if (O.dead) O.deadT += dt;
     if (ghost) {
-      const z = S.mode === "show" ? 0 : Math.max(-45, Math.min(14, (Y.dist - O.dist) * 2));
-      ghost.root.visible = z < 13;
+      // how far ahead (-) or behind (+) they are; kept on screen, and never hidden inside your own runner
+      let z = S.mode === "show" ? 0 : Math.max(-45, Math.min(3, (Y.dist - O.dist) * 2));
+      if (S.mode !== "show" && Math.abs(O.x - Y.x) < 1.2 && z > -3.2) z = -3.2;
+      ghost.root.visible = true;
       ghost.root.position.set(S.mode === "show" ? -0.8 : O.x, O.y, z);
       ghost.update(dt, { running: S.running && !O.dead, dead: O.dead, deadT: O.deadT, speed: S.speed, y: O.y, slide: O.slide, fly: O.fly, tilt: 0 });
     }
