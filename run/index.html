@@ -45,6 +45,14 @@
   .onb #seg { margin-top: 8px; }
   .hint2 { display: none; margin: 10px 4px 2px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--label2); }
   body.online .hint2 { display: block; }
+  .hint2[data-tone]:not([data-tone=""])::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 7px 1px 0; vertical-align: middle; }
+  .hint2[data-tone="wait"]::before { background: #FF9F0A; animation: blink 1.2s ease-in-out infinite; }
+  .hint2[data-tone="go"]::before { background: #30D158; }
+  .hint2[data-tone="go"] { color: var(--label); }
+  @keyframes blink { 50% { opacity: .25; } }
+  /* friendly news (your friend joined / is ready): a green check, and on the start screen it sits just above the panel */
+  .cue.info::before { content: "✓"; background: #30D158; animation: none; font-size: 14px; }
+  body.menu .cue { top: auto; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 250px); }
   body.guest #seg { display: none; }
   body.pills .score, body.online.pills #pauseBtn { visibility: hidden; }
   .pscore { position: fixed; transform: translateX(-50%); display: none; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; pointer-events: none; z-index: 2; transition: opacity .3s; }
@@ -220,7 +228,7 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=8"></script>
+<script type="module" src="js/main.js?v=10"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

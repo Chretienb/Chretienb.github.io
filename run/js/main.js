@@ -109,7 +109,9 @@ setInterval(() => {
   const pct = ok ? 100 : Math.min(base ? 99 : 96, loadPct);
   playLbl.textContent = ok ? (online ? online.label : "Play") : `Loading ${pct}%`;
   playBar.style.width = pct + "%";
-  if (S.online) $("hint2").textContent = onlineHint();
+  if (S.online) { const h = onlineHint(); $("hint2").textContent = h.text; $("hint2").dataset.tone = h.tone || ""; }
+  // online: while this phone loads, tell the other one how far along it is
+  if (S.online && O.connected && !ok && NET.sentPct !== pct) { NET.sentPct = pct; NET.link.send({ t: "loading", pct }); }
   // online: tell the other phone once this one has loaded, so the race only starts when both are ready
   if (S.online && O.connected && ok && NET.readySent !== runner.key) { NET.readySent = runner.key; NET.link.send({ t: "ready" }); }
 }, 200);
@@ -151,7 +153,7 @@ const ctx = {
   speed: () => S.speed,
   player: { get lane() { return Y.lane; }, get x() { return Y.x; } },
   warn(text, lanes) {
-    cue.textContent = text; cue.classList.add("show"); cueTimer = 3.5;
+    cue.textContent = text; cue.classList.remove("info"); cue.classList.add("show"); cueTimer = 3.5;
     glows.forEach((g, i) => (g.visible = lanes.includes(i - 1)));
   },
   clearWarn() { cue.classList.remove("show"); glows.forEach((g) => (g.visible = false)); cueTimer = 0; },
@@ -178,7 +180,7 @@ function placeForMenu() { Object.assign(Y, newPlayer(), S.online && O.connected 
 
 // ---------- online race (each player on their own phone) ----------
 // O: the friend's runner, as their phone reports it. It shows here as a see-through "ghost".
-const O = { connected: false, ready: false, key: null, x: 0, y: 0, slide: 0, fly: false, dead: false, deadT: 0, dist: 0, score: 0, coins: 0, tx: 0, ty: 0 };
+const O = { connected: false, ready: false, loadPct: 0, key: null, x: 0, y: 0, slide: 0, fly: false, dead: false, deadT: 0, dist: 0, score: 0, coins: 0, tx: 0, ty: 0 };
 const NET = { role: null, state: "idle", link: null, err: "", code: codeFromLink(), sentAt: 0 };
 let ghost = null;
 function setGhost(key) {
@@ -207,8 +209,12 @@ function ghostify(r) {                                        // a little see-th
     if (o.material.length === 1) o.material = o.material[0]; });
 }
 const oppName = () => nameOf(O.key || otherKey(runner.key));
+function news(text, sound = "coin", good = true) { cue.textContent = text; cue.classList.toggle("info", good); cue.classList.add("show"); cueTimer = 3; initAudio(); play(sound); }
 const handlers = {
-  onOpen() { O.connected = true; NET.state = "connected"; NET.link.send({ t: "hello", key: runner.key }); if (S.mode === "show") placeForMenu(); },
+  onOpen() {
+    O.connected = true; NET.state = "connected"; NET.link.send({ t: "hello", key: runner.key }); if (S.mode === "show") placeForMenu();
+    if (NET.role === "host") news("Your friend opened your link!", "power");
+  },
   onData(m) {
     if (!m || typeof m !== "object") return;
     if (m.t === "hello" && typeof m.key === "string" && RUNNERS.some((r) => r.key === m.key)) {
@@ -217,7 +223,8 @@ const handlers = {
       O.key = m.key; setGhost(m.key); if (S.mode === "show") placeForMenu();
     } else if (m.t === "start") { if (S.mode === "show") start(); else if (S.over) quickRestart(); }
     else if (m.t === "again") { if (S.over) quickRestart(); }
-    else if (m.t === "ready") O.ready = true;
+    else if (m.t === "ready") { if (!O.ready && NET.role === "host" && S.mode === "show") news("Your friend is ready!"); O.ready = true; O.loadPct = 100; }
+    else if (m.t === "loading") O.loadPct = Math.max(0, Math.min(100, +m.pct || 0));
     else if (m.t === "full") { NET.state = "error"; NET.err = "That race already has two runners"; }
     else if (m.t === "s") {
       O.tx = +m.x || 0; O.ty = +m.y || 0; O.slide = +m.sl || 0; O.fly = !!m.f; O.dist = +m.di || 0; O.score = +m.sc || 0; O.coins = +m.c || 0;
@@ -227,24 +234,36 @@ const handlers = {
   onClose() {
     if (!O.connected && NET.state !== "connected") return;
     O.connected = false; NET.state = "left"; if (ghost) ghost.root.visible = false;
-    cue.textContent = `${oppName()} left the race`; cue.classList.add("show"); cueTimer = 3;
+    news("Your friend left the race", "thud", false);
   },
   onError(t) { if (NET.state !== "connected") { NET.state = "error"; NET.err = t; } },
 };
 function onlineButton() {
-  if (NET.role === "guest") return NET.state === "connected" ? { label: `Waiting for ${oppName()}…`, wait: true } : NET.state === "joining" ? { label: "Joining…", wait: true } : { label: "Join race", wait: false };
-  if (NET.state === "connected") return O.ready ? { label: "Start race", wait: false } : { label: `${oppName()} is loading…`, wait: true };
-  if (NET.state === "opening") return { label: "Getting a link…", wait: true };
+  if (NET.role === "guest") {
+    if (NET.state === "error") return { label: "Try again", wait: false };
+    if (NET.state !== "connected") return { label: "Joining…", wait: true };
+    return { label: S.mode === "show" ? "Waiting to start…" : "Play", wait: true };
+  }
+  if (NET.state === "connected") return O.ready ? { label: "Start race", wait: false } : { label: `Getting ready… ${O.loadPct}%`, wait: true };
+  if (NET.state === "opening") return { label: "Getting your link…", wait: true };
   if (NET.state === "waiting") return { label: "Send the link again", wait: false };
   return { label: "Invite a friend", wait: false };
 }
+// The line under the button: what's happening right now, in plain words. tone: wait (amber dot) / go (green dot).
 function onlineHint() {
-  if (NET.state === "error") return NET.err || "Couldn't connect. Check your connection and try again.";
-  if (NET.state === "left") return "Your friend left. Invite someone new.";
-  if (NET.state === "connected") return NET.role === "host" ? `${oppName()} is here. Start when you're both ready.` : `You're in! ${oppName()} starts the race.`;
-  if (NET.state === "waiting") return "Waiting for your friend to open the link…";
-  if (NET.role === "guest") return "You've been invited to a race. Each of you plays on your own phone.";
-  return "Send a friend a link. You race at the same time, each on your own phone.";
+  const as = oppName();
+  if (NET.state === "error") return { text: NET.err || "Couldn't connect. Check your connection and try again." };
+  if (NET.state === "left") return { text: "Your friend left. Invite someone new." };
+  if (NET.role === "guest") {
+    if (NET.state !== "connected") return { text: "Joining your friend's race…", tone: "wait" };
+    return { text: NET.readySent ? "Ready! Waiting for your friend to start…" : `You're in! You'll run as ${nameOf(runner.key)}. Getting ready…`, tone: NET.readySent ? "go" : "wait" };
+  }
+  if (NET.state === "connected") return O.ready
+    ? { text: `Your friend is ready, running as ${as}. Tap Start when you are!`, tone: "go" }
+    : { text: `Your friend opened the link and is getting ready… ${O.loadPct}%`, tone: "wait" };
+  if (NET.state === "opening") return { text: "Making your race link…", tone: "wait" };
+  if (NET.state === "waiting") return { text: "Link ready. Waiting for your friend to open it…", tone: "wait" };
+  return { text: "Send a friend a link. You race at the same time, each on your own phone." };
 }
 async function invite() {
   if (NET.state === "waiting" && NET.link) return shareLink();
@@ -264,7 +283,7 @@ function shareLink() {
   else if (navigator.clipboard) navigator.clipboard.writeText(url).then(told, () => {});
 }
 function onlinePlay() {
-  if (NET.role === "guest") { if (NET.state !== "connected" && NET.state !== "joining") join(); return; }
+  if (NET.role === "guest") { if (NET.state === "error" || NET.state === "left") join(); return; }
   if (NET.state === "connected") { NET.link.send({ t: "start" }); start(); return; }
   invite();
 }
@@ -374,7 +393,7 @@ document.querySelectorAll("#modeSeg button").forEach((b) => (b.onclick = () => {
   el.addEventListener("touchend", (e) => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50 && !e.target.closest("button")) stepRunner(dx < 0 ? 1 : -1); }, { passive: true });
 }
 showRunner(pickRunner()); setMode(NET.code ? "online" : "1"); $("bestTop").textContent = getBest(); document.body.classList.add("menu");
-if (NET.code) { NET.role = "guest"; document.body.classList.add("guest"); }   // the invited friend gets whichever runner the host didn't pick
+if (NET.code) { NET.role = "guest"; document.body.classList.add("guest"); join(); }   // the invited friend joins straight away and gets whichever runner the host didn't pick
 $("againBtn").onclick = () => { if (S.online && O.connected) NET.link.send({ t: "again" }); quickRestart(); }; $("menuBtn").onclick = toMenu;
 $("pauseBtn").onclick = togglePause; $("resumeBtn").onclick = togglePause; $("muteBtn").onclick = toggleMute;
 document.addEventListener("visibilitychange", () => { if (document.hidden && S.running && !S.paused && !(S.online && O.connected)) togglePause(); });
@@ -451,6 +470,7 @@ function frame(now) {
     if (ghost && ghost.ready && !ghost.ghosted) ghostify(ghost);
     const k = 1 - Math.exp(-dt * 12);
     O.x += (O.tx - O.x) * k; O.y += (O.ty - O.y) * k; if (O.dead) O.deadT += dt;
+    if (O.ty === 0 && O.y < 0.03) O.y = 0;                     // back on the ground exactly, so their legs run (not a frozen jump)
     if (ghost) {
       // how far ahead (-) or behind (+) they are; kept on screen, and never hidden inside your own runner
       let z = S.mode === "show" ? 0 : Math.max(-45, Math.min(3, (Y.dist - O.dist) * 2));
@@ -518,4 +538,4 @@ addEventListener("resize", resize); resize();
 requestAnimationFrame(frame);
 
 // for quick checks from the console
-window.__game = { S, Y, O, NET, director, level, start, startPower, die, scene, camera, renderer, world, get runner() { return runner; } };
+window.__game = { get ghost() { return ghost; }, S, Y, O, NET, director, level, start, startPower, die, scene, camera, renderer, world, get runner() { return runner; } };
